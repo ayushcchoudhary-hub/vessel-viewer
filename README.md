@@ -64,7 +64,7 @@ python terrain.py      # skyline from elevation tiles (once per shore)
 python build4.py && python build_page.py
 ```
 
-Deploy the recorder: apply `supabase/migrations/0001_schema.sql`, deploy `supabase/functions/ais-recorder`, store the aisstream key in Vault, then run `supabase/cron.sql`.
+Deploy the recorder: apply `supabase/migrations/0001_schema.sql`, deploy `supabase/functions/ais-recorder`, store the aisstream key in Vault, then run `supabase/cron.sql`. To keep the page fresh, apply `supabase/migrations/0004_start_workflows_from_the_database.sql` and store a GitHub token in Vault: the database then starts the build every 2 hours (`docs/RUNBOOK.md`).
 
 ## Credits
 

@@ -1,12 +1,12 @@
 """Is Vessel Viewer healthy? Exit code 1 means something needs a look. Uses only the public site, so it can run anywhere.
 
 Checks: the live API answers for all four shores with fresh positions, the published page was built recently,
-and the database is under its size limit with the recorder running.
+the database is under its size limit with the recorder running, and the database's clock can start the GitHub runs.
 """
 import datetime as dt, json, re, sys, urllib.request, urllib.error
 SITE = 'https://vessels.ayushcchoudhary.com'
 MAX_LIVE_MIN = 20          # the recorder runs every minute
-MAX_PAGE_HOURS = 18        # GitHub skips scheduled builds: gaps are 5 to 16 hours (longest seen: 15.5)
+MAX_PAGE_HOURS = 18        # the database starts a build every 2 hours. Without it, GitHub's own schedule leaves gaps of 5 to 25 hours
 now = dt.datetime.now(dt.timezone.utc); bad = []
 
 def get(path):
@@ -26,10 +26,10 @@ try:
     m = re.search(r'"captured":"([^"]+)"', get('/'))
     age = (now - dt.datetime.fromisoformat(m.group(1))).total_seconds() / 3600
     print(f'page: built {age:.1f} hours ago')
-    if age > MAX_PAGE_HOURS: bad.append(f'page: built {age:.0f} hours ago (the scheduled build may be failing)')
+    if age > MAX_PAGE_HOURS: bad.append(f'page: built {age:.0f} hours ago (the build did not start, or it failed: see the Actions tab)')
 except Exception as e:
     bad.append(f'page: {type(e).__name__} {e}')
-# database size and recorder errors, through a read-only database function (supabase/migrations/0002)
+# database size, recorder errors and the build trigger, through a read-only database function (supabase/migrations/0002 and 0004)
 SB_URL = 'https://twgfnjrejumoihageznk.supabase.co'; SB_KEY = 'sb_publishable_cV3Qt7i2ubzfdBq-Gq07iw_Q_SryxpR'   # public by design
 MAX_DB_MB = 350            # the free limit is 500
 try:
@@ -40,6 +40,18 @@ try:
     if h['db_mb'] > MAX_DB_MB: bad.append(f"database is {h['db_mb']:.0f} MB (limit 500): the nightly trim may not be running")
     if h['runs_24h'] < 1200: bad.append(f"recorder ran {h['runs_24h']} times in 24 h (expected about 1,440)")
     if h['errors_24h'] > 72: bad.append(f"recorder had {h['errors_24h']} errors in 24 h")
+    if 'trigger' in h:     # supabase/migrations/0004: the database's clock (pg_cron) asks GitHub to start the build and this check
+        if (h.get('cron_active') or 0) < 4: bad.append(f"database: {h.get('cron_active')} of 4 cron jobs are active (supabase/cron.sql and migrations/0004)")
+        t = h['trigger']; fix = 'See docs/RUNBOOK.md, "The GitHub token"'
+        if not t: print('trigger: no answer from GitHub yet')
+        else:
+            age = (now - dt.datetime.fromisoformat(t['at'])).total_seconds() / 3600
+            print(f"trigger: the database asked GitHub for {t['workflow']} {age:.1f} hours ago, answer {t['status']}")
+            if t['status'] == -1: bad.append(f"trigger: no GitHub token in Supabase Vault, so only GitHub's own schedule starts the builds, and it skips most runs. {fix}")
+            elif t['status'] == 0: print('trigger: GitHub did not answer that request (the page age check catches it if this continues)')
+            elif not 200 <= t['status'] < 300: bad.append(f"trigger: GitHub answered {t['status']} when the database asked it to start {t['workflow']} (401, 403 or 404: the token expired or has the wrong permission). {fix}")
+            elif age > 6: bad.append(f'trigger: the last answer from GitHub is {age:.0f} hours old (pg_cron or pg_net in Supabase may have stopped)')
+    else: print('trigger: supabase/migrations/0004 is not installed yet, check skipped')
 except urllib.error.HTTPError as e:
     if e.code == 404: print('database: db_health() is not installed yet (supabase/migrations/0002), check skipped')
     else: bad.append(f'database check: HTTP {e.code}')

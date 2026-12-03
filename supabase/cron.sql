@@ -7,3 +7,6 @@ select cron.schedule('ais-recorder-every-minute', '* * * * *', $$
     body := '{}'::jsonb, timeout_milliseconds := 10000)
 $$);
 select cron.schedule('ais-rollup-nightly', '17 0 * * *', 'select public.rollup_and_trim()');
+-- Two more jobs start the GitHub workflows (build-page-every-2-hours, health-check-every-3-hours).
+-- supabase/migrations/0004_start_workflows_from_the_database.sql creates them. They need a GitHub token in Vault:
+--   select vault.create_secret('<GITHUB_TOKEN>', 'github_actions_token');   -- see docs/RUNBOOK.md, "The GitHub token"

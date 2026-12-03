@@ -1,5 +1,6 @@
 # Rebuilds the page from the recorder's database every 2 hours, so the ships and their routes stay current.
-# GitHub often skips or delays scheduled runs, so the schedule is more frequent than it needs to be.
+# GitHub drops most scheduled runs of this repo (it ran 1 of 12 each day in December 2026). So the database's clock
+# starts this run (workflow_dispatch from pg_cron: supabase/migrations/0004, docs/RUNBOOK.md). The schedule below is the fallback.
 # Scheduled runs use the default branch. A run commits site/index.html, and Vercel deploys that commit.
 name: Build page
 
