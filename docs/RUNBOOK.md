@@ -6,15 +6,17 @@
 |---|---|---|---|
 | Recorder | Supabase (`ais-recorder-every-minute`) | every minute | Listens to ship radio (aisstream) and stores positions |
 | Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps at most 10 days and at most 1.8 million positions (about 250 MB). Oldest rows go first. |
-| Clock | Supabase (`build-page-every-2-hours`, `health-check-every-3-hours`) | every 2 and 3 hours | Asks GitHub to start "Build page" and "Health check". See "Why the database starts the GitHub runs". |
+| Clock (not installed) | Supabase (`build-page-every-2-hours`, `health-check-every-3-hours`) | every 2 and 3 hours | Asks GitHub to start "Build page" and "Health check". See "Why the database starts the GitHub runs". |
 | Live API | Vercel (`site/api/live.js`) | on each visit, cached 60 s | Latest position of each ship in the last 30 minutes |
-| Build | GitHub Actions (`build.yml`) | every 2 hours, started by the Clock | Rebuilds the page: ships, port calls (Global Fishing Watch), routes. Commits `site/index.html`. Vercel deploys it. |
-| Health check | GitHub Actions (`health.yml`) | every 3 hours, started by the Clock | Runs `pipeline/health.py`. Fails, and GitHub emails the owner, if the live API or the page is stale, the database is over 350 MB, the recorder has stopped, or the Clock cannot start the runs |
+| Build | GitHub Actions (`build.yml`) | GitHub's schedule: every 2 hours planned, 1 to 3 a day in practice | Rebuilds the page: ships, port calls (Global Fishing Watch), routes. Commits `site/index.html`. Vercel deploys it. |
+| Health check | GitHub Actions (`health.yml`) | GitHub's schedule: every 3 hours planned, fewer in practice | Runs `pipeline/health.py`. Fails, and GitHub emails the owner, if the live API or the page is stale, the database is over 350 MB, the recorder has stopped, or the Clock cannot start the runs |
 | Daily check | Claude scheduled task | 08:37 London | A second look, with a push notification. The steps are in `docs/daily-check-prompt.md`. |
 
 The live positions do not depend on GitHub.
 
 ## Why the database starts the GitHub runs
+
+**Not installed (17 Dec 2026).** The owner accepted GitHub's own schedule: the page can be up to about a day old, and the health check allows 30 hours. The live positions are not affected, and the page shows "Data as of" next to the LIVE badge. To turn the clock on, apply `0004` and add the token below.
 
 GitHub drops most scheduled runs of this repo. In November 2026 it ran 2 to 4 of the 12 daily builds. From 1 December 2026 it ran 1 each day. The page was then more than 20 hours old each night and the health check failed. No build failed: the runs did not start.
 

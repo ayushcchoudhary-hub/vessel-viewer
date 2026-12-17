@@ -6,7 +6,7 @@ the database is under its size limit with the recorder running, and the database
 import datetime as dt, json, re, sys, urllib.request, urllib.error
 SITE = 'https://vessels.ayushcchoudhary.com'
 MAX_LIVE_MIN = 20          # the recorder runs every minute
-MAX_PAGE_HOURS = 18        # the database starts a build every 2 hours. Without it, GitHub's own schedule leaves gaps of 5 to 25 hours
+MAX_PAGE_HOURS = 30        # GitHub's own schedule starts the build, with gaps of 5 to 25 hours (the database clock, migrations/0004, is not installed)
 now = dt.datetime.now(dt.timezone.utc); bad = []
 
 def get(path):

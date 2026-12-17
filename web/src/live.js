@@ -7,7 +7,9 @@ const liveType=s=>{ const n=(s.name||'').toUpperCase(), t=s.type; if(/LNG|LPG|GA
   if(t>=70&&t<=79) return /BULK|\bORE\b|CAPE|COAL|GRAIN/.test(n)?'bulk':/MSC|MAERSK|CMA CGM|COSCO|OOCL|^EVER |EXPRESS|^KOTA|WAN HAI/.test(n)?'container':'cargo'; return 'other'; };
 const liveStatus=s=>(s.sog||0)>=1?'Underway':s.nav===1?'At anchor':s.nav===5?'Moored':'Stopped';
 function setBadge(id){ const L=LIVE[id], f={timeZone:TZ[id],hour:'2-digit',minute:'2-digit'};
-  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${new Date(L.at).toLocaleString('en-GB',f)} local`:`<i></i>SNAPSHOT · ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`; }
+  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${new Date(L.at).toLocaleString('en-GB',f)} local`:`<i></i>SNAPSHOT · ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`;
+  // Live positions move the ships; names, port calls and routes come from the last build. Say when that was.
+  document.getElementById('asOf').textContent=L?`Data as of ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`:''; }
 function applyLive(id){
   const L=LIVE[id], c=DATA.cities[id]; if(!L) return;
   if(!c._built) c._built=c.ships;                                   // the ship list from the last full build

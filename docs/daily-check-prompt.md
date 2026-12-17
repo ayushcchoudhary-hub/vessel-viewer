@@ -28,7 +28,7 @@ Daily health check for Ayush's Vessel Viewer. The steps and the rules are in doc
 2. GitHub Actions: read `https://api.github.com/repos/ayushcchoudhary-hub/vessel-viewer/actions/runs?per_page=30`
    (public, no login). Look at the runs of "Build page" and "Health check" in the last 24 hours.
    - Note each run that failed. Read its log for the cause if you have a GitHub login. If you do not, the `NEEDS A LOOK` lines from step 1 usually give the cause.
-   - Count the "Build page" runs. There must be about 12 (one every 2 hours). Fewer than 6 means the runs do not start: see "Why the database starts the GitHub runs" in `docs/RUNBOOK.md`.
+   - Count the "Build page" runs. GitHub's own schedule starts 1 to 3 a day, which is fine. None in the last 30 hours means the runs do not start: see "Why the database starts the GitHub runs" in `docs/RUNBOOK.md`.
 3. For each problem, find the cause and the fix in `docs/RUNBOOK.md`, "If the health check fails".
 
 ## The rules

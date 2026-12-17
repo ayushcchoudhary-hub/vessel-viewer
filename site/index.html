@@ -70,6 +70,7 @@ a{color:inherit}
 .hzhead .where{font-weight:600;font-size:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ink);border:1px solid var(--ink);border-radius:5px;padding:2px 7px;white-space:nowrap;text-decoration:none}
 .badge i{width:7px;height:7px;border-radius:50%;background:#D92D20}
+.asof{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
 .seg{display:flex;gap:2px;background:var(--soft);border-radius:999px;padding:3px}
 .seg button{border:0;background:transparent;border-radius:999px;padding:0 13px;min-height:34px;cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
@@ -297,7 +298,7 @@ details.real summary{font-size:18px}
     <div class="acthead"><span class="n">01</span><h2>Look out</h2><p id="lookSub">The real ships off the shore, at their true bearing and size. Drag to look around. Tap a ship.</p></div>
     <div class="shores" id="shores" role="group" aria-label="Choose a shore"></div>
     <div class="frame" id="horizonPanel">
-      <div class="hzhead"><div class="where"><span id="nowTitle">From East Coast Park</span><a class="badge" id="liveBadge" href="#real"><i></i>SNAPSHOT</a></div>
+      <div class="hzhead"><div class="where"><span id="nowTitle">From East Coast Park</span><a class="badge" id="liveBadge" href="#real"><i></i>SNAPSHOT</a><span class="asof" id="asOf"></span></div>
         <div class="hzright"><button class="spotbtn" id="spotBtn" type="button">Point at a ship <span class="spotnew">new</span></button><div class="seg" role="group" aria-label="Zoom"><button class="zb" type="button" data-z="1" aria-pressed="true">Eye</button><button class="zb" type="button" data-z="7" aria-pressed="false">7×</button></div></div></div>
       <div class="horizon" id="horizon" tabindex="0" aria-label="Horizon view. Use left and right arrow keys to look around."><canvas id="hz" role="img" aria-label="Horizon view from the shore with ships labelled"></canvas><div class="vign"></div><span class="hint" id="hzhint">Drag to look around · tap a ship</span><div class="spot" id="spot" hidden><video id="spotVid" playsinline muted></video><canvas id="spotCv"></canvas><div class="spotmsg" id="spotMsg" aria-live="polite"></div><span class="spottag" id="spotTag"></span><button class="spotx" id="spotX" type="button" aria-label="Close">×</button></div></div>
       <div class="hzfoot"><div class="inview" id="inview" role="group" aria-label="Ships in view"></div><a class="next" id="toPick" href="#pick">Where it's been ↓</a></div>
@@ -969,7 +970,9 @@ const liveType=s=>{ const n=(s.name||'').toUpperCase(), t=s.type; if(/LNG|LPG|GA
   if(t>=70&&t<=79) return /BULK|\bORE\b|CAPE|COAL|GRAIN/.test(n)?'bulk':/MSC|MAERSK|CMA CGM|COSCO|OOCL|^EVER |EXPRESS|^KOTA|WAN HAI/.test(n)?'container':'cargo'; return 'other'; };
 const liveStatus=s=>(s.sog||0)>=1?'Underway':s.nav===1?'At anchor':s.nav===5?'Moored':'Stopped';
 function setBadge(id){ const L=LIVE[id], f={timeZone:TZ[id],hour:'2-digit',minute:'2-digit'};
-  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${new Date(L.at).toLocaleString('en-GB',f)} local`:`<i></i>SNAPSHOT · ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`; }
+  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${new Date(L.at).toLocaleString('en-GB',f)} local`:`<i></i>SNAPSHOT · ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`;
+  // Live positions move the ships; names, port calls and routes come from the last build. Say when that was.
+  document.getElementById('asOf').textContent=L?`Data as of ${CAPTURED.toLocaleString('en-GB',{...f,day:'numeric',month:'short'})} local`:''; }
 function applyLive(id){
   const L=LIVE[id], c=DATA.cities[id]; if(!L) return;
   if(!c._built) c._built=c.ships;                                   // the ship list from the last full build
