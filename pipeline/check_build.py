@@ -1,5 +1,6 @@
-"""Stop the scheduled build from publishing a broken page. Run from pipeline/ after build_page.py."""
-import json, os, re, sys, datetime
+"""Stop the scheduled build from publishing a broken page, or a page with less than the published one. Run from pipeline/ after build_page.py."""
+import json, os, re, subprocess, sys, datetime
+from not_less import less, read
 D = json.load(open('data4.json')); bad = []
 age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(D['captured'])
 if age > datetime.timedelta(hours=2): bad.append(f'data is {age} old: the recorder may be down')
@@ -20,5 +21,9 @@ if not m or not os.path.exists('../site/' + m.group(1)): bad.append('the detaile
 elif 'land' not in json.load(open('../site/' + m.group(1)))['objects']: bad.append('the detailed map file has no land')
 for need in ('spotBtn', 'loadLive'):
     if need not in html: bad.append(f'{need} is missing from the page')
+published = subprocess.run(['git', 'show', 'HEAD:site/index.html'], capture_output=True, text=True, encoding='utf-8', cwd='..', check=True).stdout
+worse = less(read(published), read(html))
+if worse and os.environ.get('ACCEPT_LESS') == 'true': print('LESS THAN THE PUBLISHED PAGE, accepted by hand:\n- ' + '\n- '.join(worse))
+else: bad += worse
 if bad: print('NOT PUBLISHED:\n- ' + '\n- '.join(bad)); sys.exit(1)
 print('OK')

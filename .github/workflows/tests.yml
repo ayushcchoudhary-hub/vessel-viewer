@@ -1,0 +1,27 @@
+# Runs the tests on each pull request, with the built page of that pull request. No secret, no database.
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python3 -m unittest discover tests
+      - run: node tests/page_health.mjs
+      - run: node tests/frozen_browser.mjs
+      - run: node tests/map_browser.mjs

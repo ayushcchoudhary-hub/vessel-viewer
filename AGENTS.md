@@ -16,6 +16,7 @@ See `README.md` and the runbook in `docs/`.
 ## Rules for this repo only
 - This repo is public. Put no private detail, no key and no personal note in it.
 - Two workflows run on a schedule: `build.yml` and `health.yml`. Do not change their schedule without Ayush's word.
+- `site/index.html` is the only copy of its last picture. Do not replace it with less (`docs/RUNBOOK.md`).
 
 ## Where things are
 - `site/`: the page that Vercel serves.

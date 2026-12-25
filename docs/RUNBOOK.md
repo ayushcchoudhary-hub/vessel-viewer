@@ -8,8 +8,9 @@
 | Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps at most 10 days and at most 1.8 million positions (about 250 MB). Oldest rows go first. |
 | Clock (not installed) | Supabase (`build-page-every-2-hours`, `health-check-every-3-hours`) | every 2 and 3 hours | Asks GitHub to start "Build page" and "Health check". See "Why the database starts the GitHub runs". |
 | Live API | Vercel (`site/api/live.js`) | on each visit, cached 60 s | Latest position of each ship in the last 30 minutes |
-| Build | GitHub Actions (`build.yml`) | GitHub's schedule: every 2 hours planned, 1 to 3 a day in practice | Rebuilds the page: ships, port calls (Global Fishing Watch), routes. Commits `site/index.html` and `site/map/`. Vercel deploys it. |
-| Health check | GitHub Actions (`health.yml`) | GitHub's schedule: every 3 hours planned, fewer in practice | Runs `pipeline/health.py`. Fails, and GitHub emails the owner, if the live API or the page is stale, the database is over 350 MB, the recorder has stopped, or the Clock cannot start the runs |
+| Build | GitHub Actions (`build.yml`) | GitHub's schedule: every 2 hours planned, 1 to 3 a day in practice | Stops at once, green, if there is no new data (`has_new_data.py`). Else: rebuilds the page: ships, port calls (Global Fishing Watch), routes. Commits `site/index.html` and `site/map/`. Vercel deploys it. |
+| Health check | GitHub Actions (`health.yml`) | GitHub's schedule: every 3 hours planned, fewer in practice | Runs `pipeline/health.py`. Then opens the live page in a browser (`tests/page_health.mjs`). Fails, and GitHub emails the owner, if a shore has no live ships and no recorded ships, a date label is wrong, the live API gives an error, or the database is over 350 MB. For the shores in `EXPECT_LIVE` it also fails if they are not live, the page is stale, or the recorder has stopped |
+| Tests | GitHub Actions (`tests.yml`) | each pull request | All tests, on the built page of that pull request |
 | Daily check | Claude scheduled task | 08:37 London | A second look, with a push notification. The steps are in `docs/daily-check-prompt.md`. |
 
 The live positions do not depend on GitHub.
@@ -42,11 +43,23 @@ To see GitHub's last answers: `select at, workflow, status, note from public.wor
 
 - Recorder or aisstream down: the badge changes from LIVE to `DATA TO <date, time>`, the time of the last build. Each other label carries that date too. When the data is more than 48 hours old, one line says that the feed has stopped. Old positions are never shown as live.
 - Fewer than 8 ships live off a shore: the page keeps the last build for that shore.
+- No new data: nothing is built. The last good page stays, with its date.
 - Build fails: nothing is published. The last good page stays, with live positions on top.
+
+## The live feed ends on 31 Dec 2026
+
+aisstream.io closes its free stream on 31 December 2026. The last positions came on 23 December 2026.
+
+- **The page is the only copy of its last picture.** The database keeps only a few days of positions, so nobody can build that picture again. Two guards protect it: `has_new_data.py` (each shore needs a position from the last 2 hours, and positions in 20 of the last 24 hours) and `not_less.py` (a new page must hold about as much as the published one). Git keeps each older page.
+- **To publish a page with less, on purpose:** Actions tab, "Build page", "Run workflow", tick "Publish a page with less".
+- **To change the words or the code:** in `pipeline/`, run `python3 rebuild_from_page.py && python3 build_page.py`. No database is needed.
+- **To stop the recorder** (it does nothing after the feed ends): Supabase, SQL editor, `select cron.alter_job(job_id := 1, active := false);`. Check with `select jobid, jobname, active from cron.job;`. It deletes nothing. To start it again: the same line with `true`.
+- **When a new source runs:** put its shores in `EXPECT_LIVE` in `pipeline/health.py`, so that the alarm watches the live feed again.
 
 ## If the health check fails
 
-1. `live <shore>: last position is N min old`. Look at the `runs` table in Supabase for errors. Check that aisstream.io is up and the key is valid.
+1. `<shore>: no live ships, and only N ships in the page`, or a `FAIL` line of the browser check. Visitors see an empty sea or a wrong date. Look at the last commits of `site/index.html`, and revert the one that broke it.
+1. `live <shore>: no ships` or `last position N min old` (only for a shore in `EXPECT_LIVE`). Look at the `runs` table in Supabase for errors. Check that aisstream.io is up and the key is valid.
 2. `page: built N hours ago`. Open the Actions tab and look at the last "Build page" runs.
    - A run failed: read its log and re-run it. Common causes: Supabase timeout (re-run), Global Fishing Watch error (re-run later), token expired (`GFW_TOKEN` secret).
    - There is no run every 2 hours: the Clock did not start them. See the `trigger:` line of the health check and item 4.
@@ -57,8 +70,8 @@ To see GitHub's last answers: `select at, workflow, status, note from public.wor
 
 ## Things to watch (not automatic)
 
-- Supabase pauses free projects that get no use. The recorder keeps it in use.
-- GitHub turns off schedules in repos with no activity for 60 days. The build's own commits count as activity.
+- Supabase pauses free projects that get no use. The recorder keeps it in use. After you stop the recorder, the health check still asks the database a few times a day. If the project is paused, the health check fails with `HTTPError`: restore the project in Supabase.
+- GitHub turns off schedules in repos with no activity for 60 days. The build's own commits count as activity. When no commit is made for 45 days, `pipeline/heartbeat.sh` commits one date to `docs/heartbeat.txt`.
 - Hong Kong vessel lists: each build downloads fresh files (`fetch_feed.py`). If the Marine Department site is down, the build uses the last copy in `pipeline/feed/`.
 - Keys: `GFW_TOKEN` (GitHub secret), `OPENROUTER_API_KEY` (Vercel, only for the hidden photo step), the aisstream key and `github_actions_token` (Supabase Vault). A GitHub token with an expiry date stops on that date: the health check then shows `trigger: GitHub answered 401`.
 
