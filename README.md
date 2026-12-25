@@ -28,7 +28,7 @@ aisstream.io (websocket) --> Supabase Edge Function (every minute, pg_cron)
 | Step | What | Where |
 |---|---|---|
 | Ingest | Live AIS positions and static data for 3 shore areas | `supabase/functions/ais-recorder` |
-| Record | 1 position per ship per 2 min; 10 days of detail, daily sightings kept | `supabase/migrations/0001_schema.sql` |
+| Record | 1 position per ship per 2 min; 2 days of detail, daily sightings kept | `supabase/migrations/0001_schema.sql`, `0006_keep_two_days_of_positions.sql` |
 | Clean | Crew-typed destinations matched to UN/LOCODE ports | `pipeline/build_real.py` |
 | Model | Port calls from Global Fishing Watch; gaps routed along sea lanes (searoute) | `pipeline/gfw.py`, `pipeline/build_real.py` |
 | See | Canvas horizon, d3 globe, replay map and flow diagram | `web/src/ (built into web/vessel-viewer.html)` |
@@ -64,7 +64,7 @@ python terrain.py      # skyline from elevation tiles (once per shore)
 python build4.py && python build_page.py
 ```
 
-Deploy the recorder: apply `supabase/migrations/0001_schema.sql`, deploy `supabase/functions/ais-recorder`, store the aisstream key in Vault, then run `supabase/cron.sql`. To keep the page fresh, apply `supabase/migrations/0004_start_workflows_from_the_database.sql` and store a GitHub token in Vault: the database then starts the build every 2 hours (`docs/RUNBOOK.md`).
+Deploy the recorder: apply `supabase/migrations/0001_schema.sql`, `0002`, `0003` and `0006`, deploy `supabase/functions/ais-recorder`, store the aisstream key in Vault, then run `supabase/cron.sql`. To keep the page fresh, apply `supabase/migrations/0004_start_workflows_from_the_database.sql` and store a GitHub token in Vault: the database then starts the build every 2 hours (`docs/RUNBOOK.md`).
 
 ## Credits
 
