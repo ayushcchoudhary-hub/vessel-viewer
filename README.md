@@ -6,6 +6,10 @@ I grew up in port cities (Singapore, Hong Kong) and always wondered which ships 
 
 **Try it: https://vessels.ayushcchoudhary.com**
 
+## The live feed ends on 31 Dec 2026
+
+[aisstream.io](https://aisstream.io), the source of the ship positions, closes its free stream on 31 December 2026. The page does not go empty. It keeps the last ships, port calls and 24-hour replay that it recorded, and each label carries the date of that data. If live positions come again, the page shows them and the badge says LIVE.
+
 ## What it shows
 
 - **Look out.** The real ships off four shores: East Coast Park (Singapore), the Tsim Sha Tsui promenade (Hong Kong), Southend seafront (Thames Estuary) and the Bay Ridge waterfront (New York). Each ship sits at its real bearing and distance.
@@ -79,11 +83,12 @@ Built by Ayush Choudhary with Claude Code.
 
 ## Deploy
 
-`site/index.html` is the built page with a data snapshot inside it. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html` and `site/map/`.
+`site/index.html` is the built page with a data snapshot inside it. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To change the words or the code with no database, run `python3 rebuild_from_page.py && python3 build_page.py` in `pipeline/`: the first script takes the data back out of the published page. To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html` and `site/map/`.
 
 ## Test
 
 ```
 python3 -m unittest discover tests                  # the built files
-CHROME=/path/to/chrome node tests/map_browser.mjs   # the page in a real browser, needs Node 22 or later
+CHROME=/path/to/chrome node tests/map_browser.mjs      # the page in a real browser, needs Node 22 or later
+CHROME=/path/to/chrome node tests/frozen_browser.mjs   # the page when the live feed stops
 ```

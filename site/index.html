@@ -70,7 +70,7 @@ a{color:inherit}
 .hzhead .where{font-weight:600;font-size:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ink);border:1px solid var(--ink);border-radius:5px;padding:2px 7px;white-space:nowrap;text-decoration:none}
 .badge i{width:7px;height:7px;border-radius:50%;background:#D92D20}
-.asof{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.asof{font-weight:400;font-size:12px;line-height:1.4;color:var(--muted)}
 .seg{display:flex;gap:2px;background:var(--soft);border-radius:999px;padding:3px}
 .seg button{border:0;background:transparent;border-radius:999px;padding:0 13px;min-height:34px;cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
@@ -298,7 +298,7 @@ details.real summary{font-size:18px}
     <div class="acthead"><span class="n">01</span><h2>Look out</h2><p id="lookSub">The real ships off the shore, at their true bearing and size. Drag to look around. Tap a ship.</p></div>
     <div class="shores" id="shores" role="group" aria-label="Choose a shore"></div>
     <div class="frame" id="horizonPanel">
-      <div class="hzhead"><div class="where"><span id="nowTitle">From East Coast Park</span><a class="badge" id="liveBadge" href="#real"><i></i>SNAPSHOT</a><span class="asof" id="asOf"></span></div>
+      <div class="hzhead"><div class="where"><span id="nowTitle">From East Coast Park</span><a class="badge" id="liveBadge" href="#real"><i></i>RECORDED DATA</a><span class="asof" id="asOf"></span></div>
         <div class="hzright"><button class="spotbtn" id="spotBtn" type="button">Point at a ship <span class="spotnew">new</span></button><div class="seg" role="group" aria-label="Zoom"><button class="zb" type="button" data-z="1" aria-pressed="true">Eye</button><button class="zb" type="button" data-z="7" aria-pressed="false">7×</button></div></div></div>
       <div class="horizon" id="horizon" tabindex="0" aria-label="Horizon view. Use left and right arrow keys to look around."><canvas id="hz" role="img" aria-label="Horizon view from the shore with ships labelled"></canvas><div class="vign"></div><span class="hint" id="hzhint">Drag to look around · tap a ship</span><div class="spot" id="spot" hidden><video id="spotVid" playsinline muted></video><canvas id="spotCv"></canvas><div class="spotmsg" id="spotMsg" aria-live="polite"></div><span class="spottag" id="spotTag"></span><button class="spotx" id="spotX" type="button" aria-label="Close">×</button></div></div>
       <div class="hzfoot"><div class="inview" id="inview" role="group" aria-label="Ships in view"></div><a class="next" id="toPick" href="#pick">Where it's been ↓</a></div>
@@ -313,7 +313,7 @@ details.real summary{font-size:18px}
       <div class="jbox">
         <div class="frame">
           <div class="globe" id="globeWrap"><canvas id="gl" role="img" aria-label="Globe showing the selected ship's journey"></canvas><div class="gcap"><b id="jtitle">—</b><span id="jwhere"></span></div></div>
-          <div class="jctl"><button class="play" id="play" type="button" aria-label="Play the journey">▶</button><span class="date" id="jdate">today</span><input id="jt" type="range" min="0" max="1000" value="1000" aria-label="Date along the journey"></div>
+          <div class="jctl"><button class="play" id="play" type="button" aria-label="Play the journey">▶</button><span class="date" id="jdate"></span><input id="jt" type="range" min="0" max="1000" value="1000" aria-label="Date along the journey"></div>
           <ul class="stops" id="steps"></ul>
         </div>
         <div class="legend"><span><i></i>Between port calls</span><span><i style="border-top-style:dashed;border-color:#7C8C9C"></i>Since its last port, by sea lane</span><span><i style="border-top:2.5px dashed var(--accent)"></i>Where the crew says it's going</span></div>
@@ -332,7 +332,7 @@ details.real summary{font-size:18px}
         </div>
         <div class="tlctl"><button class="play" id="tlPlay" type="button" aria-label="Pause the replay">❚❚</button><script>if(matchMedia("(prefers-reduced-motion: reduce)").matches){const b=document.getElementById("tlPlay");b.textContent="▶";b.setAttribute("aria-label","Play the replay")}</script><div class="scrub"><svg id="tlBars" preserveAspectRatio="none" aria-hidden="true"></svg><input id="tlT" type="range" min="0" max="1000" value="0" aria-label="Time of day"></div><span class="count" id="tlCount"></span></div>
       </div>
-      <aside class="dest"><h3 id="destH">Where they're heading</h3><p id="destP"></p><ol id="destList"></ol><small id="destNote"></small></aside>
+      <aside class="dest"><h3 id="destH">Where they were heading</h3><p id="destP"></p><ol id="destList"></ol><small id="destNote"></small></aside>
     </div>
   </section>
 
@@ -394,8 +394,18 @@ let FOV = 60;
 const zoomBase = () => (innerWidth < 700 ? 36 : 60);
 const T0 = performance.now();
 const CAPTURED = new Date(DATA.captured);
-const capStr = CAPTURED.toLocaleString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' GMT';
 const TZ={sg:'Asia/Singapore',hk:'Asia/Hong_Kong',ldn:'Europe/London',ny:'America/New_York'};
+/* ---------- dates ----------
+   The page says when, never "now" or "today": each date comes from the data, so it stays true when the feed stops.
+   when(id) is the time of the newest positions of a shore: the live answer if there is one, else the last build. Dates are local to the shore. */
+const when = id => LIVE[id] ? new Date(LIVE[id].at) : CAPTURED;
+const DAY={day:'numeric',month:'short'}, DATE={...DAY,year:'numeric'}, CLOCK={hour:'2-digit',minute:'2-digit'};
+const fmt = (d,o,tz) => d.toLocaleString('en-GB',{timeZone:tz||TZ[state.city],...o});
+const seenDay = () => fmt(when(state.city),DAY);
+function fmtSpan(a,b){ const p=(d,k)=>fmt(d,{[k]:DATE[k]}), A=fmt(a,DATE), B=fmt(b,DATE); if(A===B) return B;   // "22 to 23 Dec 2026", "30 Nov to 1 Dec 2026"
+  return `${p(a,'year')!==p(b,'year')?A:p(a,'month')!==p(b,'month')?fmt(a,DAY):p(a,'day')} to ${B}`; }
+const STALE_H = 48;   // no live ships and data older than this: say that the feed has stopped
+const capStr = fmt(CAPTURED,{...DATE,...CLOCK},'UTC')+' GMT';
 
 ;/* ---------- helpers ---------- */
 function nmBetween(a,b){ const k=Math.cos(a[1]*rad); return Math.hypot((b[0]-a[0])*k*60,(b[1]-a[1])*60); }
@@ -507,8 +517,9 @@ function frame(){
   });
   drawHorizon(c);
   const inView = VIEW.filter(v=>v.visible && Math.abs(angDiff(v.b,state.face))<=FOV/2);
-  const s=`<b>${c.counts.hour}</b> ships in the area in the last hour. The <b>${c.ships.length}</b> biggest near you are drawn.`;
-  if(s!==lastStats){ document.getElementById('nowStats').innerHTML=s; lastStats=s; }
+  const L=LIVE[state.city], stats=[state.city,L&&L.at,c.ships.length].join();
+  if(stats!==lastStats){ lastStats=stats; const at=when(state.city), n=L?L.ships.filter(s=>/^[2-7]\d{8}$/.test(s.mmsi)).length:c.counts.hour;   // the build counts the same way (pipeline/extract.py)
+    document.getElementById('nowStats').innerHTML=`<b>${n}</b> ships in the area in the ${L?'30 minutes':'hour'} to ${fmt(at,CLOCK)} on ${fmt(at,DATE)}, local time. The <b>${c.ships.length}</b> biggest near you are drawn.`; }
   const chips=inView.sort((a,b)=>a.d-b.d).slice(0,12);
   const key=chips.map(v=>v.sh.id).join()+'|'+state.sel;
   if(key!==lastChips){ lastChips=key; const el=document.getElementById('inview');
@@ -562,7 +573,6 @@ function headTo(sh){ const raw=(sh.dest_raw||'').trim(), typed=raw?`<span class=
   return `<span class="big" style="font-size:15px;color:#5B6672">Not broadcast</span>`; }
 const SGCODE=[[/^PEBG/,'Eastern pilot boarding ground'],[/^AESP/,'Eastern Special Purpose anchorage'],[/^PWBG/,'Western pilot boarding ground'],[/^AEB/,'Eastern Bunkering anchorage'],[/^AEP/,'Eastern Petroleum anchorage'],[/^AEW/,'Eastern Working anchorage'],[/^AWP/,'Western Petroleum anchorage'],[/^AW/,'a western anchorage']];
 function explainDest(raw){ if(state.city!=='sg') return ''; for(const tok of String(raw).toUpperCase().split(/[^A-Z0-9]+/)){ const m=SGCODE.find(([re])=>re.test(tok)); if(m) return `<br>${tok} = ${m[1]}.`; } return ''; }
-function fmtAgo(d){ return d<1?'today':(d<2?'yesterday':Math.round(d)+' days ago'); }
 function card(sh){
   const t=TYPES[sh.type], realCalls=sh.calls.filter(c=>!/canal|transit/i.test(c.port)), last=realCalls[realCalls.length-1]||sh.calls[sh.calls.length-1], c0=DATA.cities[state.city];
   const nextNear = sh.next && nmBetween(sh.a,[sh.next.lon,sh.next.lat])<12;
@@ -570,7 +580,8 @@ function card(sh){
   const status = sh.status==='Underway' ? `Under way, ${sh.kn} kn` : (sh.status||'Stopped');
   const first=sh.calls[0];
   const whereNow = sh.status==='Underway' ? `under way at ${sh.kn} knots` : (sh.status==='At anchor'?'at anchor':(sh.status==='Moored'?'moored':'stopped'));
-  const story = first ? `In ${first.port} on ${fmtDay(-first.ago)}${sh.calls.length>1?`, then ${sh.calls.slice(1).map(x=>x.port).join(', ')}`:''}. Now ${whereNow}, ${dist} nm off ${c0.spot}.` : `No recent port calls on record. Now ${whereNow}, ${dist} nm off ${c0.spot}.`;
+  const seen = `On ${seenDay()}: ${whereNow}, ${dist} nm off ${c0.spot}.`;
+  const story = first ? `In ${first.port} on ${fmtDay(-first.ago)}${sh.calls.length>1?`, then ${sh.calls.slice(1).map(x=>x.port).join(', ')}`:''}. ${seen}` : `No recent port calls on record. ${seen}`;
   const lm=LANDMARK[state.city];
   document.getElementById('ticket').innerHTML=`
     <div class="t-head"><span>VESSEL · ${c0.name.toUpperCase()}</span><span>MMSI ${sh.mmsi}</span></div>
@@ -578,9 +589,9 @@ function card(sh){
     <div class="t-type"><i style="background:${t.c}"></i>${t.label}${sh.typeGuess?' <em>(likely)</em>':''}${sh.len?` · ${sh.len} m`:''}${sh.flag?` · ${sh.flag} flag`:''}</div>
     <div class="t-perf"></div>
     <div class="t-rows">
-      <div><small>${sh.here?'In port since':'Last port'}</small><span class="big">${sh.here?fmtDay(-sh.here.ago):(last?last.port:'Unknown')}</span><span class="sub">${sh.here?sh.here.port:(last?fmtAgo(last.ago):'no history')}</span></div>
+      <div><small>${sh.here?'In port since':'Last port'}</small><span class="big">${sh.here?fmtDay(-sh.here.ago):(last?last.port:'Unknown')}</span><span class="sub">${sh.here?sh.here.port:(last?fmtDay(-last.ago):'no history')}</span></div>
       <div><small>Heading to</small>${headTo(sh)}</div>
-      <div><small>Status</small><span>${status}</span></div>
+      <div><small>Status on ${seenDay()}</small><span>${status}</span></div>
       <div><small>Distance</small><span>${dist} nm from you</span></div>
     </div>
     <div class="t-scale"><img src="${scaleImage(sh)}" alt="${sh.name} drawn to scale beside ${lm.name}"><p>To scale: ${sh.len||'?'} m of ship beside ${lm.name}. ${lm.note}</p></div>
@@ -688,20 +699,19 @@ const gl=document.getElementById('gl'); let GL;
 const gproj=d3.geoOrthographic().clipAngle(90);
 let JR=null, gmode='ship', ARCS=null, animating=false, BASE=null, baseKey='';
 function glFit(){ GL=setupCanvas(gl); gproj.translate([GL.W/2,GL.H/2]); if(!gproj._s){ gproj.scale(Math.min(GL.W,GL.H)*.45); gproj._s=1; } baseKey=''; }
-const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function etaDays(s){ const m=String(s||'').match(/^(\d+)-(\d+)\s+(\d+):(\d+)/); if(!m) return null; let y=CAPTURED.getUTCFullYear(); let d=Date.UTC(y,+m[1]-1,+m[2],+m[3],+m[4]); if(d<CAPTURED-30*864e5) d=Date.UTC(y+1,+m[1]-1,+m[2],+m[3],+m[4]); return (d-CAPTURED)/864e5; }
-function fmtDay(off){ const dt=new Date(CAPTURED.getTime()+off*864e5); return dt.getUTCDate()+' '+MONTHS[dt.getUTCMonth()]; }
+const fmtDay=off=>fmt(new Date(CAPTURED.getTime()+off*864e5),DAY);   // a number of days before or after the last build
 function buildJourney(sh){
   const legs=sh.legs.map(l=>({kind:l.kind, coords:l.coords}));
   const tNow=0, times=sh.calls.map(c=>-c.ago);
   const nextNear = sh.next && nmBetween(sh.a,[sh.next.lon,sh.next.lat])<12;
-  let tNext=null; if(sh.next && !nextNear){ const e=etaDays(sh.next.eta); const nm=d3.geoDistance(sh.a,[sh.next.lon,sh.next.lat])*3440; tNext = (e!=null && e>0.1 && e<60) ? e : Math.max(.5, nm/(Math.max(sh.kn,12)*24)); }
+  let tNext=null, etaGiven=false; if(sh.next && !nextNear){ const e=etaDays(sh.next.eta); const nm=d3.geoDistance(sh.a,[sh.next.lon,sh.next.lat])*3440; etaGiven = e!=null && e>0.1 && e<60; tNext = etaGiven ? e : Math.max(.5, nm/(Math.max(sh.kn,12)*24)); }
   const ends=[...times, tNow]; if(tNext!=null) ends.push(tNext);
   legs.forEach((l,i)=>{ l.t0=ends[i]??0; l.t1=ends[i+1]??l.t0;
     let acc=0; l.cum=[0]; for(let j=1;j<l.coords.length;j++){ acc+=d3.geoDistance(l.coords[j-1],l.coords[j]); l.cum.push(acc); } l.len=acc||1e-9; });
   const here=DATA.cities[state.city];
-  const stops=[...sh.calls.map(c=>({name:c.port,lon:c.lon,lat:c.lat,t:-c.ago,k:'past'})),{name:'Off '+here.spot+' (you saw it here)',lon:(sh.b||sh.a)[0],lat:(sh.b||sh.a)[1],t:0,k:'now'}];
-  if(tNext!=null) stops.push({name:sh.next.port,lon:sh.next.lon,lat:sh.next.lat,t:tNext,k:'next'});
+  const stops=[...sh.calls.map(c=>({name:c.port,lon:c.lon,lat:c.lat,t:-c.ago,k:'past'})),{name:'Off '+here.spot+' (seen here)',lon:(sh.b||sh.a)[0],lat:(sh.b||sh.a)[1],t:0,k:'now'}];
+  if(tNext!=null) stops.push({name:sh.next.port,lon:sh.next.lon,lat:sh.next.lat,t:tNext,k:'next',etaGiven});
   return {sh,legs,stops,tMin:Math.min(...ends,0),tMax:Math.max(...ends,0),t:0};
 }
 function posAt(J,t){
@@ -755,7 +765,7 @@ function drawGlobe(){
     if(d3.geoDistance([s.lon,s.lat],center)>1.5) return; const p=gproj([s.lon,s.lat]); const passed=JR.t>=s.t-.01;
     x.beginPath(); x.arc(p[0],p[1],s.k==='now'?6:4.5,0,6.283); x.fillStyle=s.k==='next'?'#fff':(s.k==='now'?ACC:(passed?HULL:'#B8C4D0')); x.fill(); x.strokeStyle=s.k==='next'?ACC:'#fff'; x.lineWidth=2; x.stroke();
     const key=i===0||s.k==='now'||i===n-1; if(!key && !passed) return;
-    const label=s.k==='now'?'You saw it':(i===0?'From '+s.name:s.name), tw=x.measureText(label).width;
+    const label=s.k==='now'?'Seen here':(i===0?'From '+s.name:s.name), tw=x.measureText(label).width;
     const cand=[[p[0]+12,p[1]-12],[p[0]-tw-14,p[1]-12],[p[0]+12,p[1]+20],[p[0]-tw-14,p[1]+20]];
     const spot=cand.find(([lx,ly])=>lx>4&&lx+tw<W-4&&ly>16&&ly<H-4&&boxes.every(b=>lx+tw+6<b[0]||lx>b[0]+b[2]+6||ly<b[1]-18||ly-16>b[1]));
     if(!spot) return; boxes.push([spot[0],spot[1],tw]);
@@ -814,11 +824,11 @@ document.getElementById('globeWrap').style.touchAction='pan-y';
 function jUI(){
   if(!JR) return; const span=JR.tMax-JR.tMin||1;
   document.getElementById('jt').value=Math.round((JR.t-JR.tMin)/span*1000);
-  document.getElementById('jdate').textContent=Math.abs(JR.t)<.05?'today':fmtDay(JR.t);
+  document.getElementById('jdate').textContent=Math.abs(JR.t)<.05?seenDay():fmtDay(JR.t);
   let at=''; for(const s of JR.stops){ if(Math.abs(JR.t-s.t)<.3) at = s.k==='now' ? 'off '+DATA.cities[state.city].spot : 'at '+s.name; }
   if(!at){ const prev=[...JR.stops].reverse().find(s=>s.t<=JR.t), nxt=JR.stops.find(s=>s.t>JR.t); at = ''; }
   document.getElementById('jwhere').textContent=at;
-  document.getElementById('steps').innerHTML=JR.stops.map((s,i)=>`<li class="${JR.t>=s.t-.01?'on':''} ${s.k==='now'?'now':''}"><b>${s.k==='now'?'You saw it':(s.k==='next'?'→ '+s.name:s.name)}</b><span>${s.k==='now'?'today':(s.t<0?fmtDay(s.t):'ETA '+fmtDay(s.t))}</span></li>`).join('');
+  document.getElementById('steps').innerHTML=JR.stops.map((s,i)=>`<li class="${JR.t>=s.t-.01?'on':''} ${s.k==='now'?'now':''}"><b>${s.k==='now'?'Seen here':(s.k==='next'?'→ '+s.name:s.name)}</b><span>${s.k==='now'?seenDay():(s.t<0?'':s.etaGiven?'ETA given: ':'My estimate: ')+fmtDay(s.t)}</span></li>`).join('');
 }
 function showJourney(sh){ document.getElementById('pick').scrollIntoView({behavior:reduced?'auto':'smooth'}); setTimeout(()=>journey(sh,true), reduced?0:700); }
 let pickSeen=false;
@@ -911,16 +921,15 @@ new IntersectionObserver(es=>{ tlOn=es.some(e=>e.isIntersecting); if(tlOn && !TL
 /* ---------- where they're heading ---------- */
 function dest(){
   const c=DATA.cities[state.city], H=c.heading, rows=H.ports.slice(0,7), max=d3.max(rows,r=>r.n)||1;
-  const hrs=Math.round((CAPTURED-new Date(H.start))/36e5);
-  const R=prepTL(state.city), tlh=Math.max(1,Math.round((R.k1-R.k0)/6)); document.getElementById('zoomSub').textContent=`The last ${tlh} hours off ${c.name}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
+  const R=prepTL(state.city), tlh=Math.max(1,Math.round((R.k1-R.k0)/6)), at=k=>new Date(TLSTART+k*TLDATA.meta.bucket*1000); document.getElementById('zoomSub').textContent=`${tlh} hours off ${c.name}, ${fmtSpan(at(R.k0),at(R.k1))}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
   document.getElementById('destP').innerHTML=`<b>${H.staying}</b> of <b>${H.total}</b> ships gave ${c.name} as their destination. The rest named:`;
   document.getElementById('destList').innerHTML=rows.map(r=>`<li><span>${r.port}</span><span class="mono" style="font-size:12px;color:var(--muted)">${r.n}</span><i style="width:${Math.max(4,r.n/max*100)}%"></i></li>`).join('');
-  document.getElementById('destNote').textContent=`Counts ships over 60 m seen in the last ${tlh} hours. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
+  document.getElementById('destNote').textContent=`Counts ships over 60 m heard ${fmtSpan(new Date(H.start),CAPTURED)}. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
 }
 
 /* ---------- what's real, receipt, credits ---------- */
 const REAL=[
- ['Ship names, positions, speed, heading','d','DATA',`AIS, the radio signal every large ship broadcasts, via aisstream.io. Snapshot taken ${capStr}.`],
+ ['Ship names, positions, speed, heading','d','DATA',`AIS, the radio signal every large ship broadcasts, via aisstream.io. Snapshot taken ${capStr}. The free aisstream.io feed ends on 31 Dec 2026.`],
  ['Which ships are heard','d','DATA','aisstream.io relies on volunteer shore receivers. Some ships are missed, and some send no name or size. Fishing-net buoys are filtered out.'],
  ['Ship length','d','DATA',"The ship's own AIS broadcast. Some ships send wrong sizes; anything over 400 m is hidden."],
  ['Ship type: tanker, passenger, cargo','d','DATA',"The AIS type code the ship broadcasts. In Hong Kong, the Marine Department's type is used when the ship is on its schedule."],
@@ -940,12 +949,12 @@ document.getElementById('realRows').innerHTML=REAL.map(r=>`<div class="rr"><span
 document.querySelector('details.real').addEventListener('toggle',e=>{ e.target.querySelector('summary span').textContent=e.target.open?'close ↑':'open ↓'; });
 (function(){
   const cs=Object.values(DATA.cities), tl=Object.values(TLDATA.areas).reduce((a,v)=>a+v.length,0);
-  const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED',(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
+  const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED, '+fmt(CAPTURED,DATE,'UTC').toUpperCase(),(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
   document.getElementById('rcpt').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   document.getElementById('rDate').textContent=capStr.toUpperCase();
   const rb=document.getElementById('rbar'); rb.outerHTML=barcode(20261109).replace('<svg ','<svg id="rbar" aria-hidden="true" style="width:200px;height:34px;margin-top:14px" ');
   document.getElementById('aiNote').textContent=`I directed the build with Claude Code: the idea, the story, the look, which data to trust, and what to fix. Claude wrote the code, the data pipeline and the recorder. On each draft, I had AI reviewers play a recruiter, a shipping professional and a designer, then fixed what they found.`;
-  document.getElementById('credits').innerHTML='Ships: aisstream.io. Port history: Powered by Global Fishing Watch. Hong Kong ship types: Marine Department. Elevation: Terrain Tiles on AWS. Coastlines: Natural Earth.';
+  document.getElementById('credits').innerHTML='Ships: aisstream.io. Port history: Powered by <a href="https://globalfishingwatch.org">Global Fishing Watch</a>. Hong Kong ship types: Marine Department. Elevation: Terrain Tiles on AWS. Coastlines: Natural Earth.';
   document.getElementById('againBtn').addEventListener('click',()=>{ stepCity(1); document.getElementById('look').scrollIntoView({behavior:reduced?'auto':'smooth'}); });
 })();
 
@@ -974,31 +983,41 @@ buildFlow(); requestAnimationFrame(flowTick);
 ;
 /* ---------- live positions ----------
    The page is built with a full snapshot (port calls, routes). On load it asks /api/live for the ships as they are now,
-   moves the ships it knows, drops the ones that left, and adds the big ones that arrived. If the call fails, the snapshot stays. */
+   moves the ships it knows, drops the ones that left, and adds the big ones that arrived. If the call fails, or too few ships are live, the snapshot stays. */
 const LIVE={};
 const liveType=s=>{ const n=(s.name||'').toUpperCase(), t=s.type; if(/LNG|LPG|GAS/.test(n)) return 'lng'; if(t>=60&&t<=69) return 'passenger'; if(t>=80&&t<=89) return 'tanker';
   if(t>=70&&t<=79) return /BULK|\bORE\b|CAPE|COAL|GRAIN/.test(n)?'bulk':/MSC|MAERSK|CMA CGM|COSCO|OOCL|^EVER |EXPRESS|^KOTA|WAN HAI/.test(n)?'container':'cargo'; return 'other'; };
 const liveStatus=s=>(s.sog||0)>=1?'Underway':s.nav===1?'At anchor':s.nav===5?'Moored':'Stopped';
-function setBadge(id){ const L=LIVE[id], f={timeZone:TZ[id],day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'};   // one format for the LIVE time and the data time
-  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${new Date(L.at).toLocaleString('en-GB',f)} local`:`<i></i>SNAPSHOT · ${CAPTURED.toLocaleString('en-GB',f)} local`;
+const MIN_LIVE=8;   // with fewer live ships than this the horizon looks empty: the snapshot is the better picture
+function setBadge(id){ const L=LIVE[id], f={...DAY,...CLOCK};
+  document.getElementById('liveBadge').innerHTML=L?`<i></i>LIVE · ${fmt(when(id),f,TZ[id])} local`:`<i></i>DATA TO ${fmt(CAPTURED,{...DATE,...CLOCK},TZ[id])}`;
   // Live positions move the ships; names, port calls and routes come from the last build. Say when that was.
-  document.getElementById('asOf').textContent=L?`Data as of ${CAPTURED.toLocaleString('en-GB',f)} local`:''; }
-function applyLive(id){
-  const L=LIVE[id], c=DATA.cities[id]; if(!L) return;
-  if(!c._built) c._built=c.ships;                                   // the ship list from the last full build
-  const by=new Map(L.ships.map(s=>[s.mmsi,s])), known=new Set(c._built.map(s=>s.mmsi)), cap=c._built.length;
-  const keep=c._built.filter(sh=>by.has(sh.mmsi));
-  for(const sh of keep){ const s=by.get(sh.mmsi); sh.a=[s.lon,s.lat]; sh.b=null; sh.track=null; sh._segs=null; sh.cog=s.cog; sh.hdg=s.hdg; sh.kn=s.sog||0; sh.status=liveStatus(s); }
+  document.getElementById('asOf').textContent=L?`Data as of ${fmt(CAPTURED,f,TZ[id])} local`
+    :Date.now()-CAPTURED>STALE_H*36e5?'The live ship feed has stopped. These are the last ships it recorded.':'';
+  document.getElementById('lookSub').textContent=`The real ships off the shore on ${fmt(when(id),DATE,TZ[id])}, at their true bearing and size. Drag to look around. Tap a ship.`; }
+// The ships that the shore would draw from a live answer: known ships that are still there, and big ones that arrived. Changes nothing.
+function pickLive(L,id){
+  const c=DATA.cities[id], built=c._built||c.ships;                 // the ship list from the last full build
+  const by=new Map(L.ships.map(s=>[s.mmsi,s])), known=new Set(built.map(s=>s.mmsi)), cap=built.length;
+  const keep=built.filter(sh=>by.has(sh.mmsi));
   const fresh=L.ships.filter(s=>!known.has(s.mmsi)&&s.name&&(s.len||0)>=100&&nmBetween(c.you,[s.lon,s.lat])<=12).sort((a,b)=>b.len-a.len).slice(0,Math.max(0,cap-keep.length))
     .map(s=>({id:id+s.mmsi,mmsi:s.mmsi,imo:null,name:s.name,type:liveType(s),ais_type:s.type,flag:null,built:null,len:s.len,beam:s.beam,status:liveStatus(s),kn:s.sog||0,a:[s.lon,s.lat],b:null,track:null,cog:s.cog,hdg:s.hdg,
       calls:[],here:null,typeGuess:true,next:null,dest_raw:s.dest,legs:[],real:true,liveOnly:true}));
+  return {by,keep,fresh};
+}
+function applyLive(id){
+  const L=LIVE[id], c=DATA.cities[id]; if(!L) return;
+  if(!c._built) c._built=c.ships;
+  const {by,keep,fresh}=pickLive(L,id);
+  for(const sh of keep){ const s=by.get(sh.mmsi); sh.a=[s.lon,s.lat]; sh.b=null; sh.track=null; sh._segs=null; sh.cog=s.cog; sh.hdg=s.hdg; sh.kn=s.sog||0; sh.status=liveStatus(s); }
   c.ships=keep.concat(fresh); lastStats=''; lastChips='';
 }
 async function loadLive(id){
   try{ const r=await fetch('/api/live?area='+id); if(!r.ok) return false; const j=await r.json();
     if(!j.ships||!j.ships.length||!j.at||Date.now()-new Date(j.at).getTime()>20*60000) return false;   // the recorder is behind: keep the snapshot
+    const got=pickLive(j,id); if(got.keep.length+got.fresh.length<MIN_LIVE) return false;
     LIVE[id]=j; applyLive(id);
-    if(state.city===id){ setBadge(id); frame(); if(!DATA.cities[id].ships.some(s=>s.id===state.sel)){ const v=[...VIEW].filter(v=>v.visible).sort((a,b)=>(b.sh.calls.length>0)-(a.sh.calls.length>0)||(b.sh.len||0)/(1+b.d)-(a.sh.len||0)/(1+a.d))[0]; if(v) select(v.sh.id,false); } }
+    if(state.city===id){ setBadge(id); frame(); const sel=DATA.cities[id].ships.find(s=>s.id===state.sel); if(sel){ card(sel); jUI(); } else { const v=[...VIEW].filter(v=>v.visible).sort((a,b)=>(b.sh.calls.length>0)-(a.sh.calls.length>0)||(b.sh.len||0)/(1+b.d)-(a.sh.len||0)/(1+a.d))[0]; if(v) select(v.sh.id,false); } }
     return true; }catch(e){ return false; }
 }
 
@@ -1162,7 +1181,7 @@ async function spotCamera(){
     const me=[pos.coords.longitude,pos.coords.latitude], near=CITY_ORDER.map(k=>({k,d:nmBetween(DATA.cities[k].you,me)})).sort((a,b)=>a.d-b.d)[0];
     if(near.d>3) throw new Error(`This works at the four shores on this page. You are about ${Math.round(near.d).toLocaleString('en-GB')} nm from the nearest one (${DATA.cities[near.k].spot}).`);
     if(near.k!==state.city) setCity(near.k);
-    if(!await loadLive(near.k)) throw new Error('Live ship data is not available right now. Try again in a minute.');
+    if(!await loadLive(near.k)) throw new Error('There is no live ship data for this shore.');
     const vid=document.getElementById('spotVid'); SP.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}); vid.srcObject=SP.stream; await vid.play(); spotEl.classList.add('cam');
     spotSay('Point at the ships. <a href="#" id="spotSnap">Take photo</a>');
     document.getElementById('spotSnap').addEventListener('click',async e=>{ e.preventDefault();
@@ -1181,8 +1200,9 @@ async function spotCamera(){
       }catch(e2){ spotSay((e2&&e2.message)||'That did not work. Try again.'); } });
   }catch(e){ spotSay((e&&e.message)||'Camera mode did not start.'); }
 }
-function spotAsk(){ spotOpen(''); SP={idle:true}; spotSay('<a href="#" id="spotCamGo" style="margin-left:0">Use my camera</a> <a href="#" id="spotDemoGo">Show me a demo</a>');
-  document.getElementById('spotCamGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotCamera(); });
+function spotAsk(){ const cam=!!LIVE[state.city];   // no live ships, no camera: do not ask for the compass and the place for nothing
+  spotOpen(''); SP={idle:true}; spotSay((cam?'<a href="#" id="spotCamGo" style="margin-left:0">Use my camera</a> ':'')+'<a href="#" id="spotDemoGo">Show me a demo</a>');
+  if(cam) document.getElementById('spotCamGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotCamera(); });
   document.getElementById('spotDemoGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotDemo(); }); }
 document.getElementById('spotBtn').addEventListener('click',()=>{ if(SP) spotClose(); else spotAsk(); });
 // Not public yet: the photo step is not tested on real photos. Open the page with ?point to see the button.
@@ -1199,8 +1219,8 @@ function buildFlow(){
     {id:'gfw',t:'Global Fishing Watch',sh:'Fishing Watch',s:'port-call history',k:'source'},
     {id:'hk',t:'HK Marine Dept',sh:'HK port',s:'ship types, schedule',k:'source'},
     {id:'geo',t:'Terrain + coastlines',sh:'Terrain',s:'SRTM · Natural Earth',k:'source'},
-    {id:'rec',t:'Recorder',s:'every minute, 24/7',k:'step'},
-    {id:'db',t:'Postgres',s:`${(db.positions||0).toLocaleString()} positions`,k:'store'},
+    {id:'rec',t:'Recorder',s:`every minute, to ${fmt(CAPTURED,DATE,'UTC')}`,k:'step'},
+    {id:'db',t:'Postgres',s:`${(db.positions||0).toLocaleString()} positions, ${fmt(CAPTURED,DAY,'UTC')}`,k:'store'},
     {id:'pipe',t:'Pipeline',s:'clean · match · join · route',k:'step'},
     {id:'page',t:'This page',s:`${ships.length} ships · ${Object.keys(DATA.cities).length} shores`,k:'out'}];
   const E=[['ais','rec'],['rec','db'],['db','pipe'],['gfw','pipe'],['hk','pipe'],['geo','pipe'],['pipe','page']];
@@ -1242,7 +1262,7 @@ async function tour(){
     setCity('sg'); setZoom(1); document.getElementById('look').scrollIntoView({behavior:'smooth'});
     await step("What's that <em>ship?</em>",2200);
     const cand=VIEW.filter(v=>v.visible && v.sh.calls.length>=2 && (v.sh.len||0)>=200).sort((a,b)=>(b.sh.len/(1+b.d))-(a.sh.len/(1+a.d)))[0] || VIEW.find(v=>v.visible);
-    await step('Real ships off <em>Singapore</em>',2600,()=>turnTo(cand.b-8,2400));
+    await step(`Real ships off <em>Singapore</em>, ${seenDay()}`,2600,()=>turnTo(cand.b-8,2400));
     await step('Tap one',2400,()=>{ select(cand.sh.id,false); setZoom(7); });
     await step(`${typeName(cand.sh)}, <em>${cand.sh.len} m</em>`,2600,()=>{ setZoom(1); pickSeen=true; document.getElementById('pick').scrollIntoView({behavior:'smooth'}); });
     await step('Where has it <em>been?</em>',4200,()=>journey(cand.sh,true));

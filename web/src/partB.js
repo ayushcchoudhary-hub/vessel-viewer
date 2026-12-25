@@ -3,11 +3,11 @@
 function jUI(){
   if(!JR) return; const span=JR.tMax-JR.tMin||1;
   document.getElementById('jt').value=Math.round((JR.t-JR.tMin)/span*1000);
-  document.getElementById('jdate').textContent=Math.abs(JR.t)<.05?'today':fmtDay(JR.t);
+  document.getElementById('jdate').textContent=Math.abs(JR.t)<.05?seenDay():fmtDay(JR.t);
   let at=''; for(const s of JR.stops){ if(Math.abs(JR.t-s.t)<.3) at = s.k==='now' ? 'off '+DATA.cities[state.city].spot : 'at '+s.name; }
   if(!at){ const prev=[...JR.stops].reverse().find(s=>s.t<=JR.t), nxt=JR.stops.find(s=>s.t>JR.t); at = ''; }
   document.getElementById('jwhere').textContent=at;
-  document.getElementById('steps').innerHTML=JR.stops.map((s,i)=>`<li class="${JR.t>=s.t-.01?'on':''} ${s.k==='now'?'now':''}"><b>${s.k==='now'?'You saw it':(s.k==='next'?'→ '+s.name:s.name)}</b><span>${s.k==='now'?'today':(s.t<0?fmtDay(s.t):'ETA '+fmtDay(s.t))}</span></li>`).join('');
+  document.getElementById('steps').innerHTML=JR.stops.map((s,i)=>`<li class="${JR.t>=s.t-.01?'on':''} ${s.k==='now'?'now':''}"><b>${s.k==='now'?'Seen here':(s.k==='next'?'→ '+s.name:s.name)}</b><span>${s.k==='now'?seenDay():(s.t<0?'':s.etaGiven?'ETA given: ':'My estimate: ')+fmtDay(s.t)}</span></li>`).join('');
 }
 function showJourney(sh){ document.getElementById('pick').scrollIntoView({behavior:reduced?'auto':'smooth'}); setTimeout(()=>journey(sh,true), reduced?0:700); }
 let pickSeen=false;
@@ -100,16 +100,15 @@ new IntersectionObserver(es=>{ tlOn=es.some(e=>e.isIntersecting); if(tlOn && !TL
 /* ---------- where they're heading ---------- */
 function dest(){
   const c=DATA.cities[state.city], H=c.heading, rows=H.ports.slice(0,7), max=d3.max(rows,r=>r.n)||1;
-  const hrs=Math.round((CAPTURED-new Date(H.start))/36e5);
-  const R=prepTL(state.city), tlh=Math.max(1,Math.round((R.k1-R.k0)/6)); document.getElementById('zoomSub').textContent=`The last ${tlh} hours off ${c.name}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
+  const R=prepTL(state.city), tlh=Math.max(1,Math.round((R.k1-R.k0)/6)), at=k=>new Date(TLSTART+k*TLDATA.meta.bucket*1000); document.getElementById('zoomSub').textContent=`${tlh} hours off ${c.name}, ${fmtSpan(at(R.k0),at(R.k1))}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
   document.getElementById('destP').innerHTML=`<b>${H.staying}</b> of <b>${H.total}</b> ships gave ${c.name} as their destination. The rest named:`;
   document.getElementById('destList').innerHTML=rows.map(r=>`<li><span>${r.port}</span><span class="mono" style="font-size:12px;color:var(--muted)">${r.n}</span><i style="width:${Math.max(4,r.n/max*100)}%"></i></li>`).join('');
-  document.getElementById('destNote').textContent=`Counts ships over 60 m seen in the last ${tlh} hours. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
+  document.getElementById('destNote').textContent=`Counts ships over 60 m heard ${fmtSpan(new Date(H.start),CAPTURED)}. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
 }
 
 /* ---------- what's real, receipt, credits ---------- */
 const REAL=[
- ['Ship names, positions, speed, heading','d','DATA',`AIS, the radio signal every large ship broadcasts, via aisstream.io. Snapshot taken ${capStr}.`],
+ ['Ship names, positions, speed, heading','d','DATA',`AIS, the radio signal every large ship broadcasts, via aisstream.io. Snapshot taken ${capStr}. The free aisstream.io feed ends on 31 Dec 2026.`],
  ['Which ships are heard','d','DATA','aisstream.io relies on volunteer shore receivers. Some ships are missed, and some send no name or size. Fishing-net buoys are filtered out.'],
  ['Ship length','d','DATA',"The ship's own AIS broadcast. Some ships send wrong sizes; anything over 400 m is hidden."],
  ['Ship type: tanker, passenger, cargo','d','DATA',"The AIS type code the ship broadcasts. In Hong Kong, the Marine Department's type is used when the ship is on its schedule."],
@@ -129,11 +128,11 @@ document.getElementById('realRows').innerHTML=REAL.map(r=>`<div class="rr"><span
 document.querySelector('details.real').addEventListener('toggle',e=>{ e.target.querySelector('summary span').textContent=e.target.open?'close ↑':'open ↓'; });
 (function(){
   const cs=Object.values(DATA.cities), tl=Object.values(TLDATA.areas).reduce((a,v)=>a+v.length,0);
-  const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED',(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
+  const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED, '+fmt(CAPTURED,DATE,'UTC').toUpperCase(),(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
   document.getElementById('rcpt').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   document.getElementById('rDate').textContent=capStr.toUpperCase();
   const rb=document.getElementById('rbar'); rb.outerHTML=barcode(20261109).replace('<svg ','<svg id="rbar" aria-hidden="true" style="width:200px;height:34px;margin-top:14px" ');
   document.getElementById('aiNote').textContent=`I directed the build with Claude Code: the idea, the story, the look, which data to trust, and what to fix. Claude wrote the code, the data pipeline and the recorder. On each draft, I had AI reviewers play a recruiter, a shipping professional and a designer, then fixed what they found.`;
-  document.getElementById('credits').innerHTML='Ships: aisstream.io. Port history: Powered by Global Fishing Watch. Hong Kong ship types: Marine Department. Elevation: Terrain Tiles on AWS. Coastlines: Natural Earth.';
+  document.getElementById('credits').innerHTML='Ships: aisstream.io. Port history: Powered by <a href="https://globalfishingwatch.org">Global Fishing Watch</a>. Hong Kong ship types: Marine Department. Elevation: Terrain Tiles on AWS. Coastlines: Natural Earth.';
   document.getElementById('againBtn').addEventListener('click',()=>{ stepCity(1); document.getElementById('look').scrollIntoView({behavior:reduced?'auto':'smooth'}); });
 })();

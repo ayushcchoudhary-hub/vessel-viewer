@@ -14,7 +14,7 @@ export function serve(opts = {}) {
     const p = new URL(q.url, 'http://x').pathname; opts.hits.push(p);
     for (const [part, ms] of Object.entries(opts.delay || {})) if (p.includes(part)) await sleep(ms);
     if ((opts.fail || []).some(f => p.includes(f))) { s.writeHead(500); return s.end(); }
-    if (p.startsWith('/api/live')) { s.writeHead(200, { 'content-type': 'application/json' }); return s.end(JSON.stringify(opts.live || { ships: [] })); }
+    if (p.startsWith('/api/live')) { s.writeHead(200, { 'content-type': 'application/json' }); return s.end(JSON.stringify(opts.live || { at: null, ships: [] })); }
     const f = path.join(SITE, p === '/' ? 'index.html' : p);
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); }
     if (!zipped.has(f)) zipped.set(f, zlib.brotliCompressSync(fs.readFileSync(f), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }));
@@ -32,7 +32,7 @@ export async function launch() {
   let id = 0; const wait = new Map(), subs = new Set();
   sock.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w.j(new Error(m.error.message)) : w.r(m.result); } else subs.forEach(f => f(m)); };
   const send = (method, params = {}, sessionId) => new Promise((r, j) => { wait.set(++id, { r, j }); sock.send(JSON.stringify({ id, method, params, sessionId })); });
-  // One page. o: width, height, dark, reduced
+  // One page. o: width, height, dark, reduced, now (the date that the page's clock starts at)
   const page = async (url, o = {}) => {
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -45,6 +45,7 @@ export async function launch() {
     await s('Page.enable'); await s('Runtime.enable'); await s('Network.enable');
     await s('Emulation.setDeviceMetricsOverride', { width: o.width || 1280, height: o.height || 800, deviceScaleFactor: 1, mobile: (o.width || 1280) < 700 });
     await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: o.dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: o.reduced ? 'reduce' : 'no-preference' }] });
+    if (o.now) await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D=Date, skew=D.parse('${o.now}')-D.now(); Date=class extends D{ constructor(...a){ a.length?super(...a):super(D.now()+skew); } static now(){ return D.now()+skew; } }; }` });
     const ev = async x => { const r = await s('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     const until = async (x, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await ev(x)) return true; await sleep(100); } return false; };
     await s('Page.navigate', { url });
