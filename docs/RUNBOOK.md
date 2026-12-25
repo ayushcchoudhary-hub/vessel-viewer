@@ -5,7 +5,7 @@
 | Part | Where | How often | What it does |
 |---|---|---|---|
 | Recorder | Supabase (`ais-recorder-every-minute`) | every minute | Listens to ship radio (aisstream) and stores positions |
-| Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps at most 10 days and at most 1.8 million positions (about 250 MB). Oldest rows go first. |
+| Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps 2 days of positions. The page reads only the last 24 hours and 20 minutes. The daily summary (`sightings`) stays for good. |
 | Clock (not installed) | Supabase (`build-page-every-2-hours`, `health-check-every-3-hours`) | every 2 and 3 hours | Asks GitHub to start "Build page" and "Health check". See "Why the database starts the GitHub runs". |
 | Live API | Vercel (`site/api/live.js`) | on each visit, cached 60 s | Latest position of each ship in the last 30 minutes |
 | Build | GitHub Actions (`build.yml`) | GitHub's schedule: every 2 hours planned, 1 to 3 a day in practice | Rebuilds the page: ships, port calls (Global Fishing Watch), routes. Commits `site/index.html`. Vercel deploys it. |

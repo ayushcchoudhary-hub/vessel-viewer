@@ -1,5 +1,8 @@
 -- Keep the database small for good, and let the health check see its size.
 --
+-- Correction (see 0006): the function in this file keeps 2 days, not 10. With fewer than 1,800,000 rows the inner select
+-- of the size cap is null, and least() ignores null.
+--
 -- 1. rollup_and_trim (runs every night) keeps at most 10 days of positions, as before, and now also
 --    at most 1,800,000 rows. If traffic grows, the oldest rows go first, so new data always has room.
 --    About 140 bytes per row: 1.8 million rows is about 250 MB. The free limit is 500 MB.
