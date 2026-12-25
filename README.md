@@ -61,6 +61,7 @@ Drawn or inferred:
 ```
 cp .env.example .env   # fill in your keys
 cd pipeline
+python has_new_data.py # is there enough new data to build?
 python extract.py      # last hour of ships from the database
 python build_real.py   # join Global Fishing Watch history and routes
 python board.py        # Hong Kong board
@@ -91,4 +92,6 @@ Built by Ayush Choudhary with Claude Code.
 python3 -m unittest discover tests                  # the built files
 CHROME=/path/to/chrome node tests/map_browser.mjs      # the page in a real browser, needs Node 22 or later
 CHROME=/path/to/chrome node tests/frozen_browser.mjs   # the page when the live feed stops
+CHROME=/path/to/chrome node tests/page_health.mjs      # the health check of the built page
+CHROME=/path/to/chrome node tests/page_health_browser.mjs   # the health check fails on a broken page
 ```

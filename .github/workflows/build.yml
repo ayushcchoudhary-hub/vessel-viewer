@@ -1,4 +1,5 @@
 # Rebuilds the page from the recorder's database every 2 hours, so the ships and their routes stay current.
+# With no new positions, the run stops after its first step, stays green, and the page stays as it is (pipeline/has_new_data.py).
 # GitHub drops most scheduled runs of this repo (1 to 3 of 12 each day in December 2026). That is accepted: the page says "Data as of".
 # The database clock that would start every run (supabase/migrations/0004, docs/RUNBOOK.md) is not installed.
 # Scheduled runs use the default branch. A run commits site/index.html and site/map/, and Vercel deploys that commit.
@@ -8,6 +9,11 @@ on:
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
+    inputs:
+      accept_less:
+        description: Publish a page with less than the published one (pipeline/not_less.py)
+        type: boolean
+        default: false
   push:
     branches: [point-at-a-ship]
     paths: ['.github/workflows/build.yml']
@@ -37,17 +43,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Is there enough new data?
+        id: new
+        env:
+          ACCEPT_LESS: ${{ inputs.accept_less }}
+        run: python3 has_new_data.py
+      - uses: actions/setup-node@v4
+        if: steps.new.outputs.go == 'true'
+        with:
+          node-version: '24'
       - name: Install
+        if: steps.new.outputs.go == 'true'
         run: |
           pip install searoute==1.6.0 shapely==2.2.0 pillow==12.3.0
           npm install --no-save world-atlas@2.0.2
       - name: Saved Global Fishing Watch answers
+        if: steps.new.outputs.go == 'true'
         uses: actions/cache@v4
         with:
           path: pipeline/cache
           key: gfw-${{ github.run_id }}
           restore-keys: gfw-
       - name: Build
+        if: steps.new.outputs.go == 'true'
         run: |
           python3 extract.py
           python3 fetch_feed.py
@@ -58,8 +76,14 @@ jobs:
           python3 timelapse.py
           python3 build_page.py
       - name: Check the page before it can go out
-        run: python3 check_build.py
+        if: steps.new.outputs.go == 'true'
+        env:
+          ACCEPT_LESS: ${{ inputs.accept_less }}
+        run: |
+          python3 check_build.py
+          CHROME=google-chrome node ../tests/page_health.mjs
       - name: Commit the page
+        if: steps.new.outputs.go == 'true'
         working-directory: ${{ github.workspace }}
         run: |
           git config user.name "vessel-viewer build"
@@ -68,3 +92,8 @@ jobs:
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git commit -m "Rebuild the page from the recorder ($(date -u +'%d %b %H:%M') UTC)"
           git push
+      # GitHub stops the schedules of a public repo after 60 days with no activity. A quiet build makes no commit, so make one when 45 days have passed.
+      - name: Keep the schedules on
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: bash pipeline/heartbeat.sh

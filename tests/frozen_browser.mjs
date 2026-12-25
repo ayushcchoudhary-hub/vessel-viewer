@@ -1,7 +1,7 @@
 // The live ship feed stops. Each shore must still show ships, a ticket, stops, a replay and destinations, with true dates.
 // The expected dates are worked out here from the data in the page, so this test also holds after the next build.
 import fs from 'node:fs'; import path from 'node:path';
-import { serve, launch, report, sleep } from './browser.mjs';
+import { serve, launch, report, sleep, READ } from './browser.mjs';
 const { ok, end } = report(), b = await launch(), SHOTS = process.env.SHOTS;
 const html = fs.readFileSync(path.join(path.resolve(process.env.SITE || path.join(import.meta.dirname, '../site')), 'index.html'), 'utf8');
 const DATA = JSON.parse(html.match(/const DATA = (.*);\nconst TLDATA = /)[1]), captured = new Date(DATA.captured), H = 36e5;
@@ -10,9 +10,6 @@ const say = (d, id, o) => d.toLocaleString('en-GB', { timeZone: TZ[id], day: 'nu
 const YEAR = { year: 'numeric' }, CLOCK = { hour: '2-digit', minute: '2-digit' };
 const after = h => new Date(+captured + h * H).toISOString();
 const FALSE_WORDS = /\btoday\b|\byesterday\b|\d+ days ago|last hour|last \d+ hours|\bNow\b(?! you know)|24\/7|SNAPSHOT|in a minute/;
-const READ = `(()=>{ const t=id=>document.getElementById(id).textContent; TLS.t=tlR().k0+3; tlFit(); tlDraw(); return { live:!!LIVE[state.city], ships:DATA.cities[state.city].ships.length, drawn:HL.length,
-  name:document.querySelector('.t-name')?.textContent, ticket:t('ticket'), stops:document.querySelectorAll('#steps li').length, seen:document.querySelector('#steps li.now')?.textContent, jdate:t('jdate'), replay:parseInt(t('tlCount')), dests:document.querySelectorAll('#destList li').length,
-  badge:t('liveBadge'), notice:t('asOf'), look:t('lookSub'), stats:t('nowStats'), zoom:t('zoomSub'), words:document.querySelector('main').innerText, wide:document.documentElement.scrollWidth>innerWidth }; })()`;
 const open = async (s, id, o) => { const p = await b.page(s.url + (o.query || ''), { width: 390, height: 844, ...o }); await p.ev(`setCity('${id}')`); await sleep(500); return { p, r: await p.ev(READ) }; };
 // a live answer made of the ships in the page
 const answer = (id, n, at) => ({ area: id, at, ships: DATA.cities[id].ships.slice(0, n).map(s => ({ mmsi: s.mmsi, name: s.name, type: s.ais_type, len: s.len, beam: s.beam, dest: s.dest_raw, lat: (s.b || s.a)[1], lon: (s.b || s.a)[0], sog: s.kn, cog: s.cog, hdg: s.hdg, nav: 1, ts: at })) });

@@ -55,4 +55,8 @@ export async function launch() {
   };
   return { page, close: async () => { send('Browser.close').catch(() => {}); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
 }
+// What a visitor sees on the current shore, for page.ev().
+export const READ = `(()=>{ const t=id=>document.getElementById(id).textContent; TLS.t=tlR().k0+3; tlFit(); tlDraw(); return { live:!!LIVE[state.city], ships:DATA.cities[state.city].ships.length, drawn:HL.length,
+  name:document.querySelector('.t-name')?.textContent, ticket:t('ticket'), stops:document.querySelectorAll('#steps li').length, seen:document.querySelector('#steps li.now')?.textContent, jdate:t('jdate'), replay:parseInt(t('tlCount')), dests:document.querySelectorAll('#destList li').length,
+  badge:t('liveBadge'), notice:t('asOf'), look:t('lookSub'), stats:t('nowStats'), zoom:t('zoomSub'), words:document.querySelector('main').innerText, wide:document.documentElement.scrollWidth>innerWidth }; })()`;
 export function report() { let bad = 0; return { ok: (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; }, end: () => { console.log(bad ? `${bad} failed` : 'all passed'); process.exitCode = bad ? 1 : 0; } }; }
