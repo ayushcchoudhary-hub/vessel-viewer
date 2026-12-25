@@ -1,4 +1,5 @@
-"""Build the page from web/src and the data files: site/index.html, and site/map/ with the detailed world map.
+"""Build the page from web/src and the data files: site/index.html, site/timelapse.json with the 24 h replay,
+and site/map/ with the detailed world map.
 The map's file name has a hash of its content, so a browser can keep it for a year (site/vercel.json).
 
 Run from pipeline/ after build4.py and timelapse.py.
@@ -17,10 +18,16 @@ os.makedirs('../site/map', exist_ok=True)
 for old in glob.glob('../site/map/land-50m.*.json'):
     if not land_url.endswith(os.path.basename(old)): os.remove(old)
 open('../site' + land_url, 'w').write(land)
+replay = open('timelapse.json').read()
+open('../site/timelapse.json', 'w').write(replay)
+summary = {}   # what the page's text says before (or without) the replay file
+for cid, ships in json.loads(replay)['areas'].items():
+    first, last = min(s[4][0] for s in ships), max(s[4][-3] for s in ships)   # s[4] is time step, lon, lat, time step, lon, lat, ...
+    summary[cid] = {'ships': len(ships), 'hours': max(1, int((last - first) / 6 + .5))}
 js = lambda f: open(SRC + f).read()
 html = '\n;'.join(js(f) for f in ['head.html', 'core.js', 'partA.js', 'horizon.js', 'globe.js', 'partB.js', 'flow.js', 'live.js', 'spot.js', 'partC.js'])
 html = (html.replace('/*DATA*/', json.dumps(D, separators=(',', ':')))
-            .replace('/*TL*/', open('timelapse.json').read())
+            .replace('/*REPLAY*/', json.dumps(summary, separators=(',', ':')))
             .replace('/*LAND_URL*/', land_url)
             .replace('/*WORLD110*/', open(W + 'world-atlas/land-110m.json').read()))
 open('../web/vessel-viewer.html', 'w').write(html)
