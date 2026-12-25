@@ -1,4 +1,4 @@
-// The replay data loads when section 3 comes near, and the page stays correct when the data is late, missing or newer than the page.
+// The replay data loads when section 3 comes near, and the page stays correct when the data is late or missing.
 import { serve, launch, report, sleep } from './browser.mjs';
 const { ok, end } = report(), b = await launch(), SHOTS = process.env.SHOTS;
 const asked = s => s.opts.hits.filter(p => p === '/timelapse.json').length, text = (p, id) => p.ev(`document.getElementById('${id}').textContent`);
