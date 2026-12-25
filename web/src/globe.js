@@ -3,20 +3,19 @@ const gl=document.getElementById('gl'); let GL;
 const gproj=d3.geoOrthographic().clipAngle(90);
 let JR=null, gmode='ship', ARCS=null, animating=false, BASE=null, baseKey='';
 function glFit(){ GL=setupCanvas(gl); gproj.translate([GL.W/2,GL.H/2]); if(!gproj._s){ gproj.scale(Math.min(GL.W,GL.H)*.45); gproj._s=1; } baseKey=''; }
-const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function etaDays(s){ const m=String(s||'').match(/^(\d+)-(\d+)\s+(\d+):(\d+)/); if(!m) return null; let y=CAPTURED.getUTCFullYear(); let d=Date.UTC(y,+m[1]-1,+m[2],+m[3],+m[4]); if(d<CAPTURED-30*864e5) d=Date.UTC(y+1,+m[1]-1,+m[2],+m[3],+m[4]); return (d-CAPTURED)/864e5; }
-function fmtDay(off){ const dt=new Date(CAPTURED.getTime()+off*864e5); return dt.getUTCDate()+' '+MONTHS[dt.getUTCMonth()]; }
+const fmtDay=off=>fmt(new Date(CAPTURED.getTime()+off*864e5),DAY);   // a number of days before or after the last build
 function buildJourney(sh){
   const legs=sh.legs.map(l=>({kind:l.kind, coords:l.coords}));
   const tNow=0, times=sh.calls.map(c=>-c.ago);
   const nextNear = sh.next && nmBetween(sh.a,[sh.next.lon,sh.next.lat])<12;
-  let tNext=null; if(sh.next && !nextNear){ const e=etaDays(sh.next.eta); const nm=d3.geoDistance(sh.a,[sh.next.lon,sh.next.lat])*3440; tNext = (e!=null && e>0.1 && e<60) ? e : Math.max(.5, nm/(Math.max(sh.kn,12)*24)); }
+  let tNext=null, etaGiven=false; if(sh.next && !nextNear){ const e=etaDays(sh.next.eta); const nm=d3.geoDistance(sh.a,[sh.next.lon,sh.next.lat])*3440; etaGiven = e!=null && e>0.1 && e<60; tNext = etaGiven ? e : Math.max(.5, nm/(Math.max(sh.kn,12)*24)); }
   const ends=[...times, tNow]; if(tNext!=null) ends.push(tNext);
   legs.forEach((l,i)=>{ l.t0=ends[i]??0; l.t1=ends[i+1]??l.t0;
     let acc=0; l.cum=[0]; for(let j=1;j<l.coords.length;j++){ acc+=d3.geoDistance(l.coords[j-1],l.coords[j]); l.cum.push(acc); } l.len=acc||1e-9; });
   const here=DATA.cities[state.city];
-  const stops=[...sh.calls.map(c=>({name:c.port,lon:c.lon,lat:c.lat,t:-c.ago,k:'past'})),{name:'Off '+here.spot+' (you saw it here)',lon:(sh.b||sh.a)[0],lat:(sh.b||sh.a)[1],t:0,k:'now'}];
-  if(tNext!=null) stops.push({name:sh.next.port,lon:sh.next.lon,lat:sh.next.lat,t:tNext,k:'next'});
+  const stops=[...sh.calls.map(c=>({name:c.port,lon:c.lon,lat:c.lat,t:-c.ago,k:'past'})),{name:'Off '+here.spot+' (seen here)',lon:(sh.b||sh.a)[0],lat:(sh.b||sh.a)[1],t:0,k:'now'}];
+  if(tNext!=null) stops.push({name:sh.next.port,lon:sh.next.lon,lat:sh.next.lat,t:tNext,k:'next',etaGiven});
   return {sh,legs,stops,tMin:Math.min(...ends,0),tMax:Math.max(...ends,0),t:0};
 }
 function posAt(J,t){
@@ -70,7 +69,7 @@ function drawGlobe(){
     if(d3.geoDistance([s.lon,s.lat],center)>1.5) return; const p=gproj([s.lon,s.lat]); const passed=JR.t>=s.t-.01;
     x.beginPath(); x.arc(p[0],p[1],s.k==='now'?6:4.5,0,6.283); x.fillStyle=s.k==='next'?'#fff':(s.k==='now'?ACC:(passed?HULL:'#B8C4D0')); x.fill(); x.strokeStyle=s.k==='next'?ACC:'#fff'; x.lineWidth=2; x.stroke();
     const key=i===0||s.k==='now'||i===n-1; if(!key && !passed) return;
-    const label=s.k==='now'?'You saw it':(i===0?'From '+s.name:s.name), tw=x.measureText(label).width;
+    const label=s.k==='now'?'Seen here':(i===0?'From '+s.name:s.name), tw=x.measureText(label).width;
     const cand=[[p[0]+12,p[1]-12],[p[0]-tw-14,p[1]-12],[p[0]+12,p[1]+20],[p[0]-tw-14,p[1]+20]];
     const spot=cand.find(([lx,ly])=>lx>4&&lx+tw<W-4&&ly>16&&ly<H-4&&boxes.every(b=>lx+tw+6<b[0]||lx>b[0]+b[2]+6||ly<b[1]-18||ly-16>b[1]));
     if(!spot) return; boxes.push([spot[0],spot[1],tw]);

@@ -40,7 +40,8 @@ To see GitHub's last answers: `select at, workflow, status, note from public.wor
 
 ## What the visitor sees when something stops
 
-- Recorder or aisstream down: the badge changes from LIVE to SNAPSHOT with the build time. Old positions are never shown as live.
+- Recorder or aisstream down: the badge changes from LIVE to `DATA TO <date, time>`, the time of the last build. Each other label carries that date too. When the data is more than 48 hours old, one line says that the feed has stopped. Old positions are never shown as live.
+- Fewer than 8 ships live off a shore: the page keeps the last build for that shore.
 - Build fails: nothing is published. The last good page stays, with live positions on top.
 
 ## If the health check fails
