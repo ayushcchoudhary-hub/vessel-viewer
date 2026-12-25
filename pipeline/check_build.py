@@ -1,5 +1,5 @@
 """Stop the scheduled build from publishing a broken page. Run from pipeline/ after build_page.py."""
-import json, os, sys, datetime
+import json, os, re, sys, datetime
 D = json.load(open('data4.json')); bad = []
 age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(D['captured'])
 if age > datetime.timedelta(hours=2): bad.append(f'data is {age} old: the recorder may be down')
@@ -13,8 +13,11 @@ if sum(1 for c in D['cities'].values() for s in c['ships'] if s.get('calls')) < 
 page = '../site/index.html'; size = os.path.getsize(page); html = open(page).read()
 print(f'page: {size/1e6:.1f} MB')
 if size < 1_000_000: bad.append('page is under 1 MB')
-for mark in ('/*DATA*/', '/*WORLD*/', '/*WORLD110*/'):
+for mark in ('/*DATA*/', '/*LAND_URL*/', '/*WORLD110*/'):
     if mark in html: bad.append(f'{mark} was not filled in')
+m = re.search(r"const LAND_URL = '/(map/land-50m\.[0-9a-f]{10}\.json)'", html)
+if not m or not os.path.exists('../site/' + m.group(1)): bad.append('the detailed map file that the page asks for is missing')
+elif 'land' not in json.load(open('../site/' + m.group(1)))['objects']: bad.append('the detailed map file has no land')
 for need in ('spotBtn', 'loadLive'):
     if need not in html: bad.append(f'{need} is missing from the page')
 if bad: print('NOT PUBLISHED:\n- ' + '\n- '.join(bad)); sys.exit(1)
