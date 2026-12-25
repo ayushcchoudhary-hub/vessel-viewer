@@ -24,7 +24,19 @@ function posAt(J,t){
   const s=t<=J.tMin?J.stops[0]:J.stops[J.stops.length-1]; return [s.lon,s.lat];
 }
 const legStyle={past:{s:'#1B2B3C',w:2.4,d:[]}, live:{s:'#7C8C9C',w:2.2,d:[3,5]}, gap:{s:'#7C8C9C',w:2.2,d:[3,5]}, next:{s:ACC,w:2.4,d:[8,6]}};
+/* The detailed map (550 KB) is only for a zoomed-in globe, so it is not in the page. It is fetched once, when the globe is near the screen
+   and its zoom is 2 or more. The small map stays until then, and also if the fetch fails. */
+let LAND=null, landReq=null, landRetryAt=0, globeNear=false;
+const globeZoom=()=>gproj.scale()/(GL.W*.45);
+function needLand(){
+  if(LAND || landReq || !GL || !globeNear || globeZoom()<2 || performance.now()<landRetryAt) return;
+  landReq=fetch(LAND_URL).then(r=>{ if(!r.ok) throw new Error('map '+r.status); return r.json(); })
+    .then(w=>{ LAND=topojson.feature(w,w.objects.land); if(!animating){ baseKey=''; drawGlobe(); } })
+    .catch(()=>{ landReq=null; landRetryAt=performance.now()+15000; });
+}
+new IntersectionObserver(es=>{ globeNear=es[es.length-1].isIntersecting; needLand(); },{rootMargin:'200px 0px'}).observe(document.getElementById('globeWrap'));
 function drawBase(){
+  needLand();
   const key=gproj.rotate().map(v=>v.toFixed(2)).join()+gproj.scale().toFixed(1)+(animating?'a':'s');
   if(key===baseKey && BASE) return; baseKey=key;
   if(!BASE){ BASE=document.createElement('canvas'); }
@@ -33,8 +45,8 @@ function drawBase(){
   const path=d3.geoPath(gproj,x), center=gproj.invert([W/2,H/2]);
   x.beginPath(); path({type:'Sphere'}); x.fillStyle='#F2F6FA'; x.fill(); x.strokeStyle='#C9D4DF'; x.lineWidth=1; x.stroke();
   x.beginPath(); path(d3.geoGraticule10()); x.strokeStyle='#E3EAF1'; x.lineWidth=.6; x.stroke();
-  const sc=gproj.scale(), z=sc/(W*.45);
-  x.beginPath(); path(animating||z<2?LAND110:LAND); x.fillStyle='#D3DCE6'; x.fill();
+  const z=globeZoom();
+  x.beginPath(); path(animating||z<2||!LAND?LAND110:LAND); x.fillStyle='#D3DCE6'; x.fill();
   if(z>2){ x.strokeStyle='rgba(142,160,178,.55)'; x.lineWidth=.6; x.stroke(); }
   if(false){ const dr=0;
     for(const d of DATA.worldDots){ const ang=d3.geoDistance(d,center); if(ang>1.5) continue; const p=gproj(d); if(p[0]<-4||p[1]<-4||p[0]>W+4||p[1]>H+4) continue;

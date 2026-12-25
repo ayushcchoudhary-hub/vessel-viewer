@@ -371,9 +371,8 @@ details.real summary{font-size:18px}
 <script>
 const DATA = /*DATA*/;
 const TLDATA = /*TL*/;
-const WORLD = /*WORLD*/;
+const LAND_URL = '/*LAND_URL*/';   // the detailed world map: globe.js fetches it when the globe is zoomed in
 const WORLD110 = /*WORLD110*/;
-const LAND = topojson.feature(WORLD, WORLD.objects.land);
 const LAND110 = topojson.feature(WORLD110, WORLD110.objects.land);
 const TYPES = {
   container:{label:'Container ship',short:'Container', code:'CTR', c:'#2F6FDB', beam:.14, H:.15},

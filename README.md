@@ -79,4 +79,11 @@ Built by Ayush Choudhary with Claude Code.
 
 ## Deploy
 
-`site/index.html` is the built page with a data snapshot inside it. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html`.
+`site/index.html` is the built page with a data snapshot inside it. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html` and `site/map/`.
+
+## Test
+
+```
+python3 -m unittest discover tests                  # the built files
+CHROME=/path/to/chrome node tests/map_browser.mjs   # the page in a real browser, needs Node 22 or later
+```
