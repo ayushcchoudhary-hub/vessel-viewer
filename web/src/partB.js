@@ -17,10 +17,23 @@ document.getElementById('toPick').addEventListener('click',e=>{ e.preventDefault
 /* ---------- 03 time-lapse ---------- */
 const tlc=document.getElementById('tl'); let TLC=null, TLB=null;
 const TLS={t:0,playing:!reduced,last:0,transform:d3.zoomIdentity,seen:false,hold:0};
-const TLN=TLDATA.meta.n, TLSTART=new Date(TLDATA.meta.start).getTime();
+/* The replay data (1.4 MB) is its own file. The page fetches it when this section comes near the screen, or when the tour starts.
+   The start time, the length and the ships all come from that one file, so an open page stays correct after a newer build. */
+let TLDATA=null, TLN=1, TLSTART=0, tlReq=null, tlFailed=false;
+function loadReplay(){
+  if(TLDATA||tlReq) return; tlFailed=false;
+  tlReq=fetch('/timelapse.json').then(r=>{ if(!r.ok) throw new Error('replay '+r.status); return r.json(); })
+    .then(j=>{ if(!j.meta||!j.areas) throw new Error('replay: wrong file'); return j; })
+    .then(j=>{ TLDATA=j; TLN=j.meta.n; TLSTART=new Date(j.meta.start).getTime(); tlStatus(); TLB=null; tlBars(); dest(); if(TLS.seen||tlOn){ TLS.seen=true; tlStart(); } },
+          ()=>{ tlReq=null; tlFailed=true; tlStatus(); });
+  tlStatus(); }
+function tlStatus(){ const pb=document.getElementById('tlPlay'); document.getElementById('tlT').disabled=!TLDATA;
+  pb.textContent=tlFailed?'↻':TLS.playing?'❚❚':'▶'; pb.setAttribute('aria-label',tlFailed?'Load the replay again':TLS.playing?'Pause the replay':'Play the replay');
+  if(!TLDATA) document.getElementById('tlDay').textContent=tlFailed?'The replay did not load':'Loading the replay'; }
+const replayHours=cid=>{ if(!TLDATA) return REPLAY[cid]?.hours||24; const R=prepTL(cid); return Math.max(1,Math.round((R.k1-R.k0)/6)); };
 const TLCOL=['#7C8C9C','#B4233F','#2F6FDB','#2F6FDB','#0E8A8A','#C2357F'];
 const TLP={};
-function prepTL(cid){ if(TLP[cid]) return TLP[cid];
+function prepTL(cid){ if(!TLDATA) return {ships:[],k0:0,k1:1}; if(TLP[cid]) return TLP[cid];
   const ships=(TLDATA.areas[cid]||[]).map(([m,t,L,name,seq])=>{ const n=seq.length/3, k=new Float32Array(n), x=new Float32Array(n), y=new Float32Array(n); for(let i=0;i<n;i++){ k[i]=seq[3*i]; x[i]=seq[3*i+1]/1000; y[i]=seq[3*i+2]/1000; } return {m,t,L,name,k,x,y}; });
   let k0=TLN,k1=0; for(const z of ships){ k0=Math.min(k0,z.k[0]); k1=Math.max(k1,z.k[z.k.length-1]); } if(k1<=k0){ k0=0; k1=TLN; }
   return TLP[cid]={ships,k0,k1}; }
@@ -67,13 +80,14 @@ function tlDraw(){
     x.font='600 12px "IBM Plex Mono", monospace'; const w=x.measureText(s.name).width; const lx=Math.min(q[0]+13,W-w-14); x.fillStyle='rgba(255,255,255,.95)'; x.fillRect(lx-5,q[1]-24,w+10,19); x.fillStyle='#141414'; x.fillText(s.name,lx,q[1]-10); }
   const y=tlProj(cy.you[0],cy.you[1]); x.fillStyle='#141414'; x.strokeStyle='#fff'; x.lineWidth=2.5; x.beginPath(); x.arc(y[0],y[1],5.5,0,6.283); x.fill(); x.stroke();
   x.font='600 12px "IBM Plex Sans", sans-serif'; x.fillStyle='#141414'; x.fillText('You',y[0]+9,y[1]+4);
+  if(!TLDATA) return;   // only the map, until the replay data is here
   const at=new Date(TLSTART+T*TLDATA.meta.bucket*1000);
   document.getElementById('tlTime').textContent=at.toLocaleTimeString('en-GB',{timeZone:TZ[state.city],hour:'2-digit',minute:'2-digit'});
   document.getElementById('tlDay').textContent=at.toLocaleDateString('en-GB',{timeZone:TZ[state.city],weekday:'short',day:'numeric',month:'short'})+' · local time';
   document.getElementById('tlCount').textContent=`${n} ships`; const sb=document.getElementById('tlSelName'); const sn=selM&&P.ships.find(z=>z.m===selM); sb.textContent=sn?sn.name:'Your ship'; sb.parentNode.style.display=sel?'':'none';
   document.getElementById('tlT').value=Math.round((T-P.k0)/(P.k1-P.k0)*1000); tlBarsPlayed(T-P.k0);
 }
-function tlBars(){ const P=prepTL(state.city), cnt=new Array(TLN+1).fill(0);
+function tlBars(){ if(!TLDATA) return; const P=prepTL(state.city), cnt=new Array(TLN+1).fill(0);
   const cnt2=new Array(P.k1-P.k0+1).fill(0); for(const z of P.ships) for(let b=P.k0;b<=P.k1;b++) if(tlPos(z,b)) cnt2[b-P.k0]++; cnt.length=0; cnt.push(...cnt2);
   const mx=Math.max(1,...cnt), w=1000/cnt.length;
   document.getElementById('tlBars').setAttribute('viewBox','0 0 1000 36');
@@ -83,7 +97,7 @@ function tlBarsPlayed(T){ const r=document.getElementById('tlBars').children, k=
 let tlOn=false;
 function tlTick(now){
   if(tlOn && TLC){ const dt=Math.min(.1,(now-(TLS.last||now))/1000); TLS.last=now;
-    if(TLS.playing){ const R=tlR(); if(TLS.t<R.k0||TLS.t>R.k1) TLS.t=R.k0; if(TLS.hold>0) TLS.hold-=dt; else { TLS.t+=dt*6; if(TLS.t>=R.k1){ TLS.t=R.k1; TLS.hold=1.4; } } if(TLS.hold<=0 && TLS.t>=R.k1) TLS.t=R.k0; }
+    if(TLS.playing && TLDATA){ const R=tlR(); if(TLS.t<R.k0||TLS.t>R.k1) TLS.t=R.k0; if(TLS.hold>0) TLS.hold-=dt; else { TLS.t+=dt*6; if(TLS.t>=R.k1){ TLS.t=R.k1; TLS.hold=1.4; } } if(TLS.hold<=0 && TLS.t>=R.k1) TLS.t=R.k0; }
     tlDraw(); } else TLS.last=now;
   requestAnimationFrame(tlTick); }
 const tlZoom=d3.zoom().scaleExtent([1,14]).wheelDelta(e=>-e.deltaY*(e.deltaMode===1?.05:e.deltaMode?1:.002)*.6).filter(e=>(e.type==='wheel'?(e.ctrlKey||e.metaKey):!(String(e.type).startsWith('touch')&&narrow()&&!(e.touches&&e.touches.length>1)))&&!e.button)
@@ -92,19 +106,20 @@ if(!matchMedia('(pointer:coarse)').matches) d3.select(tlc).call(tlZoom);
 function youTransform(){ const c=DATA.cities[state.city], r=7.5/60, k=Math.cos(c.you[1]*rad); const a=tlBase.f(c.you[0]-r/k*1.4,c.you[1]+r), b=tlBase.f(c.you[0]+r/k*1.4,c.you[1]-r); const s=Math.min(14,Math.min(TLC.W/(b[0]-a[0]),TLC.H/(b[1]-a[1]))); const m=tlBase.f(c.you[0],c.you[1]); return d3.zoomIdentity.translate(TLC.W/2-m[0]*s,TLC.H/2-m[1]*s).scale(s); }
 function tlZoomTo(wide,ms=1400){ const tr=wide?d3.zoomIdentity:youTransform(); d3.select(tlc).transition('tlz').duration(reduced?0:ms).ease(d3.easeCubicInOut).call(tlZoom.transform,tr); }
 document.querySelectorAll('.tlzoom button').forEach(b=>b.addEventListener('click',()=>tlZoomTo(b.dataset.w==='1')));
-document.getElementById('tlPlay').addEventListener('click',()=>{ TLS.playing=!TLS.playing; const pb=document.getElementById('tlPlay'); pb.textContent=TLS.playing?'❚❚':'▶'; pb.setAttribute('aria-label',TLS.playing?'Pause the replay':'Play the replay'); });
+document.getElementById('tlPlay').addEventListener('click',()=>{ if(tlFailed){ loadReplay(); return; } TLS.playing=!TLS.playing; tlStatus(); });
 document.getElementById('tlT').addEventListener('input',e=>{ const R=tlR(); TLS.t=R.k0+(+e.target.value/1000)*(R.k1-R.k0); TLS.hold=0; if(!TLS.playing) tlDraw(); });
 function tlStart(){ TLS.t=tlR().k0; TLS.hold=.8; if(narrow()){ d3.select(tlc).call(tlZoom.transform,d3.zoomIdentity); return; } d3.select(tlc).call(tlZoom.transform,youTransform()); setTimeout(()=>tlZoomTo(true,1800),700); }
-new IntersectionObserver(es=>{ tlOn=es.some(e=>e.isIntersecting); if(tlOn && !TLS.seen){ TLS.seen=true; tlStart(); } },{threshold:.35}).observe(tlc);
+new IntersectionObserver(es=>{ tlOn=es.some(e=>e.isIntersecting); if(tlOn && !TLS.seen && TLDATA){ TLS.seen=true; tlStart(); } },{threshold:.35}).observe(tlc);
+new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) loadReplay(); },{rootMargin:'600px 0px'}).observe(document.getElementById('zoom'));
 
 /* ---------- where they're heading ---------- */
 function dest(){
   const c=DATA.cities[state.city], H=c.heading, rows=H.ports.slice(0,7), max=d3.max(rows,r=>r.n)||1;
   const hrs=Math.round((CAPTURED-new Date(H.start))/36e5);
-  const R=prepTL(state.city), tlh=Math.max(1,Math.round((R.k1-R.k0)/6)); document.getElementById('zoomSub').textContent=`The last ${tlh} hours off ${c.name}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
+  const tlh=replayHours(state.city); document.getElementById('zoomSub').textContent=`The last ${tlh} hours off ${c.name}, replayed from my recorder. Each bar is 10 minutes. Taller means more ships.`;
   document.getElementById('destP').innerHTML=`<b>${H.staying}</b> of <b>${H.total}</b> ships gave ${c.name} as their destination. The rest named:`;
   document.getElementById('destList').innerHTML=rows.map(r=>`<li><span>${r.port}</span><span class="mono" style="font-size:12px;color:var(--muted)">${r.n}</span><i style="width:${Math.max(4,r.n/max*100)}%"></i></li>`).join('');
-  document.getElementById('destNote').textContent=`Counts ships over 60 m seen in the last ${tlh} hours. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
+  document.getElementById('destNote').textContent=`Counts ships over 60 m seen in the last ${REPLAY[state.city]?.hours||24} hours. Each crew types its destination into the ship's transponder. ${H.unknown} of these ships gave no usable destination. ${H.nolen} more sent no size, so they are left out.`;
 }
 
 /* ---------- what's real, receipt, credits ---------- */
@@ -128,7 +143,7 @@ const REAL=[
 document.getElementById('realRows').innerHTML=REAL.map(r=>`<div class="rr"><span>${r[0]}</span><span><b class="st ${r[1]}">${r[2]}</b></span><span>${r[3]}</span></div>`).join('');
 document.querySelector('details.real').addEventListener('toggle',e=>{ e.target.querySelector('summary span').textContent=e.target.open?'close ↑':'open ↓'; });
 (function(){
-  const cs=Object.values(DATA.cities), tl=Object.values(TLDATA.areas).reduce((a,v)=>a+v.length,0);
+  const cs=Object.values(DATA.cities), tl=Object.values(REPLAY).reduce((a,r)=>a+r.ships,0);
   const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED',(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
   document.getElementById('rcpt').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
   document.getElementById('rDate').textContent=capStr.toUpperCase();

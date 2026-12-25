@@ -12,12 +12,17 @@ for cid in ('sg', 'hk', 'ldn', 'ny'):
 if sum(1 for c in D['cities'].values() for s in c['ships'] if s.get('calls')) < 20: bad.append('fewer than 20 ships have port calls: Global Fishing Watch may have failed')
 page = '../site/index.html'; size = os.path.getsize(page); html = open(page).read()
 print(f'page: {size/1e6:.1f} MB')
-if size < 1_000_000: bad.append('page is under 1 MB')
-for mark in ('/*DATA*/', '/*LAND_URL*/', '/*WORLD110*/'):
+if size < 600_000: bad.append('page is under 0.6 MB')
+for mark in ('/*DATA*/', '/*REPLAY*/', '/*LAND_URL*/', '/*WORLD110*/'):
     if mark in html: bad.append(f'{mark} was not filled in')
 m = re.search(r"const LAND_URL = '/(map/land-50m\.[0-9a-f]{10}\.json)'", html)
 if not m or not os.path.exists('../site/' + m.group(1)): bad.append('the detailed map file that the page asks for is missing')
 elif 'land' not in json.load(open('../site/' + m.group(1)))['objects']: bad.append('the detailed map file has no land')
+if not os.path.exists('../site/timelapse.json'): bad.append('the replay file is missing')
+else:
+    replay = json.load(open('../site/timelapse.json'))
+    for cid in ('sg', 'hk', 'ldn', 'ny'):
+        if not replay['areas'].get(cid): bad.append(f'{cid}: no ships in the replay')
 for need in ('spotBtn', 'loadLive'):
     if need not in html: bad.append(f'{need} is missing from the page')
 if bad: print('NOT PUBLISHED:\n- ' + '\n- '.join(bad)); sys.exit(1)
