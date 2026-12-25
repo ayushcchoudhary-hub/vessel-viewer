@@ -51,10 +51,10 @@ To see GitHub's last answers: `select at, workflow, status, note from public.wor
 aisstream.io closes its free stream on 31 December 2026. The last positions came on 23 December 2026.
 
 - **The page is the only copy of its last picture.** The database keeps only a few days of positions, so nobody can build that picture again. Two guards protect it: `has_new_data.py` (each shore needs a position from the last 2 hours, and positions in 20 of the last 24 hours) and `not_less.py` (a new page must hold about as much as the published one). Git keeps each older page.
-- **To publish a page with less, on purpose:** Actions tab, "Build page", "Run workflow", tick "Publish a page with less".
+- **To publish a page with less, on purpose:** Actions tab, "Build page", "Run workflow", tick "Publish a page with less". Each shore still needs 8 ships and a position from the last 2 hours. When one shore stays silent, no build runs, and the page keeps its last picture.
 - **To change the words or the code:** in `pipeline/`, run `python3 rebuild_from_page.py && python3 build_page.py`. No database is needed.
 - **To stop the recorder** (it does nothing after the feed ends): Supabase, SQL editor, `select cron.alter_job(job_id := 1, active := false);`. Check with `select jobid, jobname, active from cron.job;`. It deletes nothing. To start it again: the same line with `true`.
-- **When a new source runs:** put its shores in `EXPECT_LIVE` in `pipeline/health.py`, so that the alarm watches the live feed again.
+- **When a new source runs:** put its shores in `EXPECT_LIVE` in `pipeline/health.py`, so that the alarm watches the live feed again. The alarm then also wants a page younger than 30 hours, and the build needs all 4 shores. For a source with fewer shores, change `AREAS` and the checks of the build first.
 
 ## If the health check fails
 

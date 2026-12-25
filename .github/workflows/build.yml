@@ -45,6 +45,8 @@ jobs:
           python-version: '3.13'
       - name: Is there enough new data?
         id: new
+        env:
+          ACCEPT_LESS: ${{ inputs.accept_less }}
         run: python3 has_new_data.py
       - uses: actions/setup-node@v4
         if: steps.new.outputs.go == 'true'

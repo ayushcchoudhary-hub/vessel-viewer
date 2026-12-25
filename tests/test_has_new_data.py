@@ -31,6 +31,15 @@ class NewData(unittest.TestCase):
     def test_3_shores_of_4_do_not_build(self): self.assertIn('ny has no positions', reason({**ALL, 'ny': 0}))
     def test_3_hours_of_data_do_not_build(self): self.assertIn('only', reason({**ALL, 'hk': 3}))
 
+    def test_a_person_can_accept_3_hours_of_data_but_not_old_rows(self):
+        from has_new_data import why_not
+        self.assertIsNone(why_not(table({**ALL, 'hk': 3}), NOW, accept_less=True))
+        self.assertIn('no position after', why_not(table(ALL, stop=3), NOW, accept_less=True))
+
+    def test_the_box_in_run_workflow_reaches_this_step(self):
+        step = open(os.path.join(PIPELINE, '../.github/workflows/build.yml')).read().split('id: new\n')[1].split('\n      - ')[0]
+        self.assertIn('ACCEPT_LESS: ${{ inputs.accept_less }}', step)
+
     def test_a_database_that_does_not_answer_is_a_quiet_no(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, 'out'); env = {**os.environ, 'GITHUB_OUTPUT': out, 'SUPABASE_URL': 'not-an-address', 'SUPABASE_PUBLISHABLE_KEY': 'x'}
