@@ -28,7 +28,7 @@ export async function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-chrome-'));
   const proc = spawn(process.env.CHROME, ['--headless', '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', `--user-data-dir=${dir}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ws = await new Promise((r, j) => { let b = ''; proc.stderr.on('data', d => { b += d; const m = b.match(/ws:\/\/\S+/); if (m) r(m[0]); }); proc.on('exit', () => j(new Error('Chrome did not start: ' + b))); });
-  const sock = new WebSocket(ws); await new Promise(r => sock.onopen = r);
+  const gone = new Promise(r => proc.on('exit', r)), sock = new WebSocket(ws); await new Promise(r => sock.onopen = r);
   let id = 0; const wait = new Map(), subs = new Set();
   sock.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w.j(new Error(m.error.message)) : w.r(m.result); } else subs.forEach(f => f(m)); };
   const send = (method, params = {}, sessionId) => new Promise((r, j) => { wait.set(++id, { r, j }); sock.send(JSON.stringify({ id, method, params, sessionId })); });
@@ -52,6 +52,6 @@ export async function launch() {
     return { ev, until, errors, reqs: () => [...reqs.values()], scrollTo: sel => ev(`document.documentElement.style.scrollBehavior='auto'; document.querySelector('${sel}').scrollIntoView(); 1`),
       shot: async f => fs.writeFileSync(f, Buffer.from((await s('Page.captureScreenshot', { format: 'png' })).data, 'base64')), close: () => send('Target.disposeBrowserContext', { browserContextId }) };
   };
-  return { page, close: async () => { await send('Browser.close').catch(() => {}); await new Promise(r => proc.exitCode !== null ? r() : proc.on('exit', r)); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
+  return { page, close: async () => { send('Browser.close').catch(() => {}); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
 }
 export function report() { let bad = 0; return { ok: (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; }, end: () => { console.log(bad ? `${bad} failed` : 'all passed'); process.exitCode = bad ? 1 : 0; } }; }
