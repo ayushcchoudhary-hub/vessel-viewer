@@ -13,6 +13,8 @@ class Rebuild(unittest.TestCase):
                 subprocess.run([sys.executable, script], cwd=os.path.join(tmp, 'pipeline'), env=env, check=True, stdout=subprocess.DEVNULL)
             old, new = (open(os.path.join(d, 'site/index.html'), 'rb').read() for d in (ROOT, tmp))
             self.assertTrue(old == new, f'the page has {len(old)} bytes, the page built again has {len(new)}: run rebuild_from_page.py and build_page.py')
+            old_tl, new_tl = (open(os.path.join(d, 'site/timelapse.json'), 'rb').read() for d in (ROOT, tmp))
+            self.assertEqual(old_tl, new_tl, 'site/timelapse.json changed on rebuild')
             self.assertEqual(sorted(os.listdir(os.path.join(ROOT, 'site/map'))), sorted(os.listdir(os.path.join(tmp, 'site/map'))))
 
 

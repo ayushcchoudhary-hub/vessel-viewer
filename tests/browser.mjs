@@ -13,7 +13,13 @@ export function serve(opts = {}) {
   const srv = http.createServer(async (q, s) => {
     const p = new URL(q.url, 'http://x').pathname; opts.hits.push(p);
     for (const [part, ms] of Object.entries(opts.delay || {})) if (p.includes(part)) await sleep(ms);
+    if (s.destroyed) return;
     if ((opts.fail || []).some(f => p.includes(f))) { s.writeHead(500); return s.end(); }
+    if (opts.override && Object.prototype.hasOwnProperty.call(opts.override, p)) {
+      const body = opts.override[p];
+      s.writeHead(200, { 'content-type': MIME[path.extname(p === '/' ? 'index.html' : p)] || 'application/octet-stream' });
+      return s.end(body);
+    }
     if (p.startsWith('/api/live')) { s.writeHead(200, { 'content-type': 'application/json' }); return s.end(JSON.stringify(opts.live || { at: null, ships: [] })); }
     const f = path.join(SITE, p === '/' ? 'index.html' : p);
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); }
@@ -56,7 +62,7 @@ export async function launch() {
   return { page, close: async () => { send('Browser.close').catch(() => {}); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
 }
 // What a visitor sees on the current shore, for page.ev().
-export const READ = `(()=>{ const t=id=>document.getElementById(id).textContent; TLS.t=tlR().k0+3; tlFit(); tlDraw(); return { live:!!LIVE[state.city], ships:DATA.cities[state.city].ships.length, drawn:HL.length,
+export const READ = `(async()=>{ const t=id=>document.getElementById(id).textContent; if(typeof loadReplay==='function'){ loadReplay(); if(tlReq) await tlReq.catch(()=>{}); } TLS.t=tlR().k0+3; tlFit(); tlDraw(); return { live:!!LIVE[state.city], ships:DATA.cities[state.city].ships.length, drawn:HL.length,
   name:document.querySelector('.t-name')?.textContent, ticket:t('ticket'), stops:document.querySelectorAll('#steps li').length, seen:document.querySelector('#steps li.now')?.textContent, jdate:t('jdate'), replay:parseInt(t('tlCount')), dests:document.querySelectorAll('#destList li').length,
   badge:t('liveBadge'), notice:t('asOf'), look:t('lookSub'), stats:t('nowStats'), zoom:t('zoomSub'), words:document.querySelector('main').innerText, wide:document.documentElement.scrollWidth>innerWidth }; })()`;
 export function report() { let bad = 0; return { ok: (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; }, end: () => { console.log(bad ? `${bad} failed` : 'all passed'); process.exitCode = bad ? 1 : 0; } }; }

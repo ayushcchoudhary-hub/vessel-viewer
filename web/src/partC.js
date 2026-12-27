@@ -45,7 +45,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let touring=false, tourId=0;
 function stopTour(){ tourId++; touring=false; say(''); capEl.classList.remove('tour'); document.getElementById('tourBtn').textContent='▶ Take the 40-second tour'; cancelAnimationFrame(playing); playing=null; animating=false; baseKey=''; document.getElementById('play').textContent='▶'; d3.select(gl).interrupt('globe'); }
 async function tour(){
-  stopTour(); const run=tourId; const live=()=>run===tourId; touring=true; document.getElementById('tourBtn').textContent='■ Stop the tour'; capEl.classList.add('tour');
+  loadReplay(); stopTour(); const run=tourId; const live=()=>run===tourId; touring=true; document.getElementById('tourBtn').textContent='■ Stop the tour'; capEl.classList.add('tour');
   const step=async(html,ms,fn)=>{ if(!live()) throw 0; say(html+'<button class="capx" type="button" aria-label="Stop the tour">✕</button>'); if(fn) fn(); await wait(ms); if(!live()) throw 0; };
   try{
     setCity('sg'); setZoom(1); document.getElementById('look').scrollIntoView({behavior:'smooth'});
@@ -56,7 +56,7 @@ async function tour(){
     await step(`${typeName(cand.sh)}, <em>${cand.sh.len} m</em>`,2600,()=>{ setZoom(1); pickSeen=true; document.getElementById('pick').scrollIntoView({behavior:'smooth'}); });
     await step('Where has it <em>been?</em>',4200,()=>journey(cand.sh,true));
     await step('Ride along',8000);
-    await step(`Zoom out: ${Math.max(1,Math.round((prepTL('sg').k1-prepTL('sg').k0)/6))} hours of <em>traffic</em>`,7000,()=>{ TLS.seen=true; document.getElementById('zoom').scrollIntoView({behavior:'smooth'}); setTimeout(()=>{ if(live()) tlStart(); },600); });
+    await step(`Zoom out: ${replayHours('sg')} hours of <em>traffic</em>`,7000,()=>{ TLS.seen=true; document.getElementById('zoom').scrollIntoView({behavior:'smooth'}); setTimeout(()=>{ if(live()) tlStart(); },600); });
     await step('From ship radio, <em>AIS</em>, and Global Fishing Watch',4200,()=>document.getElementById('how').scrollIntoView({behavior:'smooth'}));
     await step("What's that ship? <em>Now you know.</em>",2200);
   } catch(e){} finally { if(live()) stopTour(); }

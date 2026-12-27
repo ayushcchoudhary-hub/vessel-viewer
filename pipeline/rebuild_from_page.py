@@ -6,19 +6,24 @@ Writes data4.json, timelapse.json, and the two world maps if they are not there 
 """
 import json, os, re
 PAGE = '../site/index.html'
-PARTS = re.compile(r"const DATA = (.*?);\nconst TLDATA = (.*?);\nconst LAND_URL = '([^']+)';[^\n]*\nconst WORLD110 = (.*?);\nconst LAND110 ", re.S)
+REPLAY_FILE = '../site/timelapse.json'
+PARTS = re.compile(r"const DATA = (.*?);\nconst (TLDATA|REPLAY) = (.*?);[^\n]*\nconst LAND_URL = '([^']+)';[^\n]*\nconst WORLD110 = (.*?);\nconst LAND110 ", re.S)
 
 
 def parts(html):
-    """The page's data, as text: DATA, TLDATA, the address of the detailed map, the small map."""
+    """The page's data, as text: DATA, TLDATA (or None when the replay is in site/timelapse.json), the detailed map URL, the small map."""
     m = PARTS.search(html)
     if not m: raise SystemExit('The page does not hold its data in the form that this script knows. Nothing was written.')
-    json.loads(m[1]); json.loads(m[2])
-    return m.groups()
+    data, kind, second, land_url, world110 = m.groups()
+    json.loads(data); json.loads(second)
+    return data, (second if kind == 'TLDATA' else None), land_url, world110
 
 
 if __name__ == '__main__':
     data, replay, land_url, world110 = parts(open(PAGE, encoding='utf-8').read())
+    if replay is None:
+        replay = open(REPLAY_FILE, encoding='utf-8').read()
+        json.loads(replay)
     open('data4.json', 'w', encoding='utf-8').write(data)
     open('timelapse.json', 'w', encoding='utf-8').write(replay)
     atlas = os.path.join(os.environ.get('NODE_MODULES', 'node_modules/'), 'world-atlas'); os.makedirs(atlas, exist_ok=True)

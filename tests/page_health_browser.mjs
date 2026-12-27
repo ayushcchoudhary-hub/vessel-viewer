@@ -16,6 +16,7 @@ try {
   for (const [name, [want, change]] of Object.entries(CASES)) {
     const page = change(html); if (want && page === html) { ok(false, `${name}: the test did not change the page`); continue; }
     fs.mkdirSync(path.join(tmp, 'site'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'site/index.html'), page);
+    fs.copyFileSync(path.join(HERE, '../site/timelapse.json'), path.join(tmp, 'site/timelapse.json'));
     const r = spawnSync(process.execPath, [path.join(HERE, 'page_health.mjs')], { env: { ...process.env, SITE: path.join(tmp, 'site') }, encoding: 'utf8' });
     ok(r.status === want, `${name}: exit ${r.status}, ${want} expected. ${(r.stdout.match(/FAIL .*/) || [''])[0]}`);
   }

@@ -2,7 +2,8 @@
 import copy, datetime as dt, json, os, re, shutil, subprocess, sys, tempfile, unittest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 HTML = open(os.path.join(ROOT, 'site/index.html'), encoding='utf-8').read()
-DATA, REPLAY = re.search(r'const DATA = (.*);\nconst TLDATA = (.*?);\nconst ', HTML).groups()
+DATA = re.search(r'const DATA = (.*);\nconst (?:TLDATA|REPLAY) = ', HTML).group(1)
+REPLAY = open(os.path.join(ROOT, 'site/timelapse.json'), encoding='utf-8').read()
 
 
 class CheckBuild(unittest.TestCase):
@@ -13,11 +14,12 @@ class CheckBuild(unittest.TestCase):
             for f in os.listdir(os.path.join(ROOT, 'pipeline')):
                 if f.endswith('.py'): shutil.copy(os.path.join(ROOT, 'pipeline', f), os.path.join(tmp, 'pipeline'))
             git = lambda *a: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', *a], cwd=tmp, check=True, capture_output=True)
-            git('init', '-q'); git('add', 'site/index.html'); git('commit', '-q', '-m', 'page')
+            git('init', '-q'); git('add', 'site/index.html', 'site/timelapse.json'); git('commit', '-q', '-m', 'page')
             data, replay = json.loads(DATA), json.loads(REPLAY); data['captured'] = dt.datetime.now(dt.timezone.utc).isoformat(); change(data, replay)
             d, r = (json.dumps(x, separators=(',', ':')) for x in (data, replay))
             open(os.path.join(tmp, 'pipeline/data4.json'), 'w').write(d)
-            open(os.path.join(tmp, 'site/index.html'), 'w', encoding='utf-8').write(HTML.replace(DATA, d).replace(REPLAY, r))
+            open(os.path.join(tmp, 'site/index.html'), 'w', encoding='utf-8').write(HTML.replace(DATA, d))
+            open(os.path.join(tmp, 'site/timelapse.json'), 'w', encoding='utf-8').write(r)
             run = subprocess.run([sys.executable, 'check_build.py'], cwd=os.path.join(tmp, 'pipeline'), env={**os.environ, **env}, capture_output=True, text=True)
             return run.returncode, run.stdout + run.stderr
 

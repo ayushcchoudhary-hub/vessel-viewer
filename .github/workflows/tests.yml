@@ -26,3 +26,4 @@ jobs:
       - run: node tests/page_health_browser.mjs
       - run: node tests/frozen_browser.mjs
       - run: node tests/map_browser.mjs
+      - run: node tests/replay_browser.mjs

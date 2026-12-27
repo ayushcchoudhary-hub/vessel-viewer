@@ -23,6 +23,10 @@ def less(old, new):
     return bad
 
 
-def read(html):
+def read(html, replay=None):
     from rebuild_from_page import parts
-    return tuple(json.loads(t) for t in parts(html)[:2])
+    data, tl, _, _ = parts(html)
+    if tl is None:
+        if replay is None: raise ValueError('replay data is not in the page; pass replay text')
+        tl = replay
+    return json.loads(data), json.loads(tl)

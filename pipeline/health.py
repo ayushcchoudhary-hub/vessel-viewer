@@ -19,7 +19,9 @@ def get(path):
 
 page = replay = None
 try:
-    data, tl, _, _ = parts(get('/')); page, replay = json.loads(data), json.loads(tl)
+    data, tl, _, _ = parts(get('/'))
+    if tl is None: tl = get('/timelapse.json')
+    page, replay = json.loads(data), json.loads(tl)
     captured = dt.datetime.fromisoformat(page['captured']); age = (now - captured).total_seconds() / 3600
     print(f"page: data to {captured:%d %b %Y, %H:%M} UTC, {age:.1f} hours ago")
     if EXPECT_LIVE and age > MAX_PAGE_HOURS: bad.append(f'page: built {age:.0f} hours ago (the build did not start, or it failed: see the Actions tab)')

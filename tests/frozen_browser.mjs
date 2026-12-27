@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { serve, launch, report, sleep, READ } from './browser.mjs';
 const { ok, end } = report(), b = await launch(), SHOTS = process.env.SHOTS;
 const html = fs.readFileSync(path.join(path.resolve(process.env.SITE || path.join(import.meta.dirname, '../site')), 'index.html'), 'utf8');
-const DATA = JSON.parse(html.match(/const DATA = (.*);\nconst TLDATA = /)[1]), captured = new Date(DATA.captured), H = 36e5;
+const DATA = JSON.parse(html.match(/const DATA = (.*);\nconst (?:TLDATA|REPLAY) = /)[1]), captured = new Date(DATA.captured), H = 36e5;
 const TZ = { sg: 'Asia/Singapore', hk: 'Asia/Hong_Kong', ldn: 'Europe/London', ny: 'America/New_York' };
 const say = (d, id, o) => d.toLocaleString('en-GB', { timeZone: TZ[id], day: 'numeric', month: 'short', ...o });
 const YEAR = { year: 'numeric' }, CLOCK = { hour: '2-digit', minute: '2-digit' };

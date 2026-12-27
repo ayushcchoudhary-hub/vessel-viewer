@@ -3,7 +3,8 @@ import contextlib, datetime as dt, io, json, os, re, sys, unittest, urllib.error
 from unittest import mock
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); sys.path.insert(0, os.path.join(ROOT, 'pipeline'))
 HTML = open(os.path.join(ROOT, 'site/index.html'), encoding='utf-8').read()
-DATA, REPLAY = re.search(r'const DATA = (.*);\nconst TLDATA = (.*?);\nconst ', HTML).groups()
+DATA = re.search(r'const DATA = (.*);\nconst (?:TLDATA|REPLAY) = ', HTML).group(1)
+REPLAY = open(os.path.join(ROOT, 'site/timelapse.json'), encoding='utf-8').read()
 NOW = dt.datetime.now(dt.timezone.utc)
 STOPPED = {'db_mb': 80, 'positions': 0, 'runs_24h': 0, 'errors_24h': 0, 'cron_active': 1}
 
@@ -12,7 +13,7 @@ def health(change=None, live=None, db=None, expect='()'):
     """Run the script. change(data, replay) edits the page. live: {area: answer or Exception}. Returns (exit code, output)."""
     data, replay = json.loads(DATA), json.loads(REPLAY)
     if change: change(data, replay)
-    html = HTML.replace(DATA, json.dumps(data)).replace(REPLAY, json.dumps(replay))
+    html = HTML.replace(DATA, json.dumps(data))
     def urlopen(r, timeout=None):
         url = r.full_url
         if 'db_health' in url: body = json.dumps({**STOPPED, **(db or {})})
@@ -20,6 +21,7 @@ def health(change=None, live=None, db=None, expect='()'):
             body = (live or {}).get(url.split('area=')[1], {'at': None, 'ships': []})
             if isinstance(body, Exception): raise body
             body = json.dumps(body)
+        elif url.endswith('/timelapse.json'): body = json.dumps(replay)
         else: body = html
         return io.BytesIO(body.encode())
     code = open(os.path.join(ROOT, 'pipeline/health.py'), encoding='utf-8').read().replace('EXPECT_LIVE = ()', f'EXPECT_LIVE = {expect}')

@@ -84,13 +84,14 @@ Built by Ayush Choudhary with Claude Code.
 
 ## Deploy
 
-`site/index.html` is the built page with a data snapshot inside it. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To change the words or the code with no database, run `python3 rebuild_from_page.py && python3 build_page.py` in `pipeline/`: the first script takes the data back out of the published page. To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html` and `site/map/`.
+`site/index.html` is the built page with a data snapshot inside it. `site/timelapse.json` holds the 24 h replay, which the page fetches when section 3 comes near. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To change the words or the code with no database, run `python3 rebuild_from_page.py && python3 build_page.py` in `pipeline/`: the first script takes the data back out of the published page. To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html`, `site/timelapse.json` and `site/map/`.
 
 ## Test
 
 ```
 python3 -m unittest discover tests                  # the built files
 CHROME=/path/to/chrome node tests/map_browser.mjs      # the page in a real browser, needs Node 22 or later
+CHROME=/path/to/chrome node tests/replay_browser.mjs   # the 24 h replay loads when section 3 comes near
 CHROME=/path/to/chrome node tests/frozen_browser.mjs   # the page when the live feed stops
 CHROME=/path/to/chrome node tests/page_health.mjs      # the health check of the built page
 CHROME=/path/to/chrome node tests/page_health_browser.mjs   # the health check fails on a broken page
