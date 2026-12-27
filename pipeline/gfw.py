@@ -1,5 +1,5 @@
 import os
-import json, os, ssl, urllib.request, urllib.parse, time, hashlib
+import datetime as dt, json, os, ssl, urllib.request, urllib.parse, time, hashlib
 env={'GFW_TOKEN': os.environ['GFW_TOKEN']}
 ctx=ssl.create_default_context(cafile=os.environ.get('SSL_CERT_FILE'))
 os.makedirs('cache',exist_ok=True)
@@ -26,7 +26,10 @@ def identity(mmsi):
     st=(e.get('combinedSourcesInfo') or [{}])[0].get('shiptypes',[])
     return dict(id=si['id'], ids=[x['id'] for x in e.get('selfReportedInfo',[]) if str(x.get('ssvid'))==str(mmsi)], name=si.get('shipname'), flag=si.get('flag'), imo=si.get('imo') or reg.get('imo'),
                 shiptype=st[-1]['name'] if st else None, reg_len=reg.get('lengthM'), reg_built=reg.get('builtYear') or reg.get('yearBuilt'), reg_type=(reg.get('shiptypes') or [None])[0] if isinstance(reg.get('shiptypes'),list) else reg.get('shiptypes'))
-def port_calls(ids, start='2026-04-01', end='2026-11-09'):
+PORT_DAYS=222   # how far back to ask
+def port_calls(ids, start=None, end=None):
+    today=dt.datetime.now(dt.timezone.utc).date()
+    end=end or today.isoformat(); start=start or (today-dt.timedelta(days=PORT_DAYS)).isoformat()
     params={'datasets[0]':'public-global-port-visits-events:latest','start-date':start,'end-date':end,'limit':200,'offset':0}
     for i,x in enumerate(ids[:3]): params[f'vessels[{i}]']=x
     ev=get('events',params)

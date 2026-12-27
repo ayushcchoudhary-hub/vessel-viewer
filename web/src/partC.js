@@ -8,8 +8,8 @@ function buildFlow(){
     {id:'gfw',t:'Global Fishing Watch',sh:'Fishing Watch',s:'port-call history',k:'source'},
     {id:'hk',t:'HK Marine Dept',sh:'HK port',s:'ship types, schedule',k:'source'},
     {id:'geo',t:'Terrain + coastlines',sh:'Terrain',s:'SRTM · Natural Earth',k:'source'},
-    {id:'rec',t:'Recorder',s:'every minute, 24/7',k:'step'},
-    {id:'db',t:'Postgres',s:`${(db.positions||0).toLocaleString()} positions`,k:'store'},
+    {id:'rec',t:'Recorder',s:`every minute, to ${fmt(CAPTURED,DATE,'UTC')}`,k:'step'},
+    {id:'db',t:'Postgres',s:`${(db.positions||0).toLocaleString()} positions, ${fmt(CAPTURED,DAY,'UTC')}`,k:'store'},
     {id:'pipe',t:'Pipeline',s:'clean · match · join · route',k:'step'},
     {id:'page',t:'This page',s:`${ships.length} ships · ${Object.keys(DATA.cities).length} shores`,k:'out'}];
   const E=[['ais','rec'],['rec','db'],['db','pipe'],['gfw','pipe'],['hk','pipe'],['geo','pipe'],['pipe','page']];
@@ -51,7 +51,7 @@ async function tour(){
     setCity('sg'); setZoom(1); document.getElementById('look').scrollIntoView({behavior:'smooth'});
     await step("What's that <em>ship?</em>",2200);
     const cand=VIEW.filter(v=>v.visible && v.sh.calls.length>=2 && (v.sh.len||0)>=200).sort((a,b)=>(b.sh.len/(1+b.d))-(a.sh.len/(1+a.d)))[0] || VIEW.find(v=>v.visible);
-    await step('Real ships off <em>Singapore</em>',2600,()=>turnTo(cand.b-8,2400));
+    await step(`Real ships off <em>Singapore</em>, ${seenDay()}`,2600,()=>turnTo(cand.b-8,2400));
     await step('Tap one',2400,()=>{ select(cand.sh.id,false); setZoom(7); });
     await step(`${typeName(cand.sh)}, <em>${cand.sh.len} m</em>`,2600,()=>{ setZoom(1); pickSeen=true; document.getElementById('pick').scrollIntoView({behavior:'smooth'}); });
     await step('Where has it <em>been?</em>',4200,()=>journey(cand.sh,true));

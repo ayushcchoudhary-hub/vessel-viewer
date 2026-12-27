@@ -5,7 +5,7 @@ The map's file name has a hash of its content, so a browser can keep it for a ye
 Run from pipeline/ after build4.py and timelapse.py.
 NODE_MODULES must point at a folder with world-atlas, d3 and topojson-client.
 """
-import glob, hashlib, json, os
+import datetime, glob, hashlib, json, os
 W = os.environ.get('NODE_MODULES', 'node_modules/')
 SRC = '../web/src/'
 D = json.load(open('data4.json'))
@@ -20,10 +20,15 @@ for old in glob.glob('../site/map/land-50m.*.json'):
 open('../site' + land_url, 'w').write(land)
 replay = open('timelapse.json').read()
 open('../site/timelapse.json', 'w').write(replay)
+tl = json.loads(replay)
+tl_start = datetime.datetime.fromisoformat(tl['meta']['start'].replace('Z', '+00:00'))
+bucket = tl['meta']['bucket']
 summary = {}   # what the page's text says before (or without) the replay file
-for cid, ships in json.loads(replay)['areas'].items():
+for cid, ships in tl['areas'].items():
     first, last = min(s[4][0] for s in ships), max(s[4][-3] for s in ships)   # s[4] is time step, lon, lat, time step, lon, lat, ...
-    summary[cid] = {'ships': len(ships), 'hours': max(1, int((last - first) / 6 + .5))}
+    t0 = (tl_start + datetime.timedelta(seconds=first * bucket)).isoformat().replace('+00:00', 'Z')
+    t1 = (tl_start + datetime.timedelta(seconds=last * bucket)).isoformat().replace('+00:00', 'Z')
+    summary[cid] = {'ships': len(ships), 'hours': max(1, int((last - first) / 6 + .5)), 'start': t0, 'end': t1}
 js = lambda f: open(SRC + f).read()
 html = '\n;'.join(js(f) for f in ['head.html', 'core.js', 'partA.js', 'horizon.js', 'globe.js', 'partB.js', 'flow.js', 'live.js', 'spot.js', 'partC.js'])
 html = (html.replace('/*DATA*/', json.dumps(D, separators=(',', ':')))

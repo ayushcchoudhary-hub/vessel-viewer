@@ -33,8 +33,9 @@ function frame(){
   });
   drawHorizon(c);
   const inView = VIEW.filter(v=>v.visible && Math.abs(angDiff(v.b,state.face))<=FOV/2);
-  const s=`<b>${c.counts.hour}</b> ships in the area in the last hour. The <b>${c.ships.length}</b> biggest near you are drawn.`;
-  if(s!==lastStats){ document.getElementById('nowStats').innerHTML=s; lastStats=s; }
+  const L=LIVE[state.city], stats=[state.city,L&&L.at,c.ships.length].join();
+  if(stats!==lastStats){ lastStats=stats; const at=when(state.city), n=L?L.ships.filter(s=>/^[2-7]\d{8}$/.test(s.mmsi)).length:c.counts.hour;   // the build counts the same way (pipeline/extract.py)
+    document.getElementById('nowStats').innerHTML=`<b>${n}</b> ships in the area in the ${L?'30 minutes':'hour'} to ${fmt(at,CLOCK)} on ${fmt(at,DATE)}, local time. The <b>${c.ships.length}</b> biggest near you are drawn.`; }
   const chips=inView.sort((a,b)=>a.d-b.d).slice(0,12);
   const key=chips.map(v=>v.sh.id).join()+'|'+state.sel;
   if(key!==lastChips){ lastChips=key; const el=document.getElementById('inview');
@@ -88,7 +89,6 @@ function headTo(sh){ const raw=(sh.dest_raw||'').trim(), typed=raw?`<span class=
   return `<span class="big" style="font-size:15px;color:#5B6672">Not broadcast</span>`; }
 const SGCODE=[[/^PEBG/,'Eastern pilot boarding ground'],[/^AESP/,'Eastern Special Purpose anchorage'],[/^PWBG/,'Western pilot boarding ground'],[/^AEB/,'Eastern Bunkering anchorage'],[/^AEP/,'Eastern Petroleum anchorage'],[/^AEW/,'Eastern Working anchorage'],[/^AWP/,'Western Petroleum anchorage'],[/^AW/,'a western anchorage']];
 function explainDest(raw){ if(state.city!=='sg') return ''; for(const tok of String(raw).toUpperCase().split(/[^A-Z0-9]+/)){ const m=SGCODE.find(([re])=>re.test(tok)); if(m) return `<br>${tok} = ${m[1]}.`; } return ''; }
-function fmtAgo(d){ return d<1?'today':(d<2?'yesterday':Math.round(d)+' days ago'); }
 function card(sh){
   const t=TYPES[sh.type], realCalls=sh.calls.filter(c=>!/canal|transit/i.test(c.port)), last=realCalls[realCalls.length-1]||sh.calls[sh.calls.length-1], c0=DATA.cities[state.city];
   const nextNear = sh.next && nmBetween(sh.a,[sh.next.lon,sh.next.lat])<12;
@@ -96,7 +96,8 @@ function card(sh){
   const status = sh.status==='Underway' ? `Under way, ${sh.kn} kn` : (sh.status||'Stopped');
   const first=sh.calls[0];
   const whereNow = sh.status==='Underway' ? `under way at ${sh.kn} knots` : (sh.status==='At anchor'?'at anchor':(sh.status==='Moored'?'moored':'stopped'));
-  const story = first ? `In ${first.port} on ${fmtDay(-first.ago)}${sh.calls.length>1?`, then ${sh.calls.slice(1).map(x=>x.port).join(', ')}`:''}. Now ${whereNow}, ${dist} nm off ${c0.spot}.` : `No recent port calls on record. Now ${whereNow}, ${dist} nm off ${c0.spot}.`;
+  const seen = `On ${seenDay()}: ${whereNow}, ${dist} nm off ${c0.spot}.`;
+  const story = first ? `In ${first.port} on ${fmtDay(-first.ago)}${sh.calls.length>1?`, then ${sh.calls.slice(1).map(x=>x.port).join(', ')}`:''}. ${seen}` : `No recent port calls on record. ${seen}`;
   const lm=LANDMARK[state.city];
   document.getElementById('ticket').innerHTML=`
     <div class="t-head"><span>VESSEL · ${c0.name.toUpperCase()}</span><span>MMSI ${sh.mmsi}</span></div>
@@ -104,9 +105,9 @@ function card(sh){
     <div class="t-type"><i style="background:${t.c}"></i>${t.label}${sh.typeGuess?' <em>(likely)</em>':''}${sh.len?` · ${sh.len} m`:''}${sh.flag?` · ${sh.flag} flag`:''}</div>
     <div class="t-perf"></div>
     <div class="t-rows">
-      <div><small>${sh.here?'In port since':'Last port'}</small><span class="big">${sh.here?fmtDay(-sh.here.ago):(last?last.port:'Unknown')}</span><span class="sub">${sh.here?sh.here.port:(last?fmtAgo(last.ago):'no history')}</span></div>
+      <div><small>${sh.here?'In port since':'Last port'}</small><span class="big">${sh.here?fmtDay(-sh.here.ago):(last?last.port:'Unknown')}</span><span class="sub">${sh.here?sh.here.port:(last?fmtDay(-last.ago):'no history')}</span></div>
       <div><small>Heading to</small>${headTo(sh)}</div>
-      <div><small>Status</small><span>${status}</span></div>
+      <div><small>Status on ${seenDay()}</small><span>${status}</span></div>
       <div><small>Distance</small><span>${dist} nm from you</span></div>
     </div>
     <div class="t-scale"><img src="${scaleImage(sh)}" alt="${sh.name} drawn to scale beside ${lm.name}"><p>To scale: ${sh.len||'?'} m of ship beside ${lm.name}. ${lm.note}</p></div>

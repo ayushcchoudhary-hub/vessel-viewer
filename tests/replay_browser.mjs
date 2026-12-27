@@ -10,7 +10,7 @@ try {
     await sleep(1500);
     ok(asked(s) === 0, `${name}: no replay request in the first load`);
     const first = p.reqs().find(r => r.url === s.url).bytes; ok(first < 250_000, `${name}: the page is ${first} bytes on the wire`);
-    ok(/The last \d+ hours off Singapore/.test(await text(p, 'zoomSub')) && /[1-9]/.test(await text(p, 'rcpt')), `${name}: the text is complete before the data comes`);
+    ok(/\d+ hours off Singapore/.test(await text(p, 'zoomSub')) && /[1-9]/.test(await text(p, 'rcpt')), `${name}: the text is complete before the data comes`);
     await p.scrollTo('#zoom'); ok(await p.until('!!TLDATA && TLS.seen'), `${name}: the replay loads near section 3`);
     const t = await p.ev('TLS.t'); await sleep(2500); ok(await p.ev('TLS.t') !== t, `${name}: the replay plays`);
     for (const c of ['hk', 'ldn', 'ny', 'sg']) { await p.ev(`setCity('${c}')`); await p.scrollTo('#zoom'); await sleep(250);

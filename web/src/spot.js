@@ -158,7 +158,7 @@ async function spotCamera(){
     const me=[pos.coords.longitude,pos.coords.latitude], near=CITY_ORDER.map(k=>({k,d:nmBetween(DATA.cities[k].you,me)})).sort((a,b)=>a.d-b.d)[0];
     if(near.d>3) throw new Error(`This works at the four shores on this page. You are about ${Math.round(near.d).toLocaleString('en-GB')} nm from the nearest one (${DATA.cities[near.k].spot}).`);
     if(near.k!==state.city) setCity(near.k);
-    if(!await loadLive(near.k)) throw new Error('Live ship data is not available right now. Try again in a minute.');
+    if(!await loadLive(near.k)) throw new Error('There is no live ship data for this shore.');
     const vid=document.getElementById('spotVid'); SP.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}); vid.srcObject=SP.stream; await vid.play(); spotEl.classList.add('cam');
     spotSay('Point at the ships. <a href="#" id="spotSnap">Take photo</a>');
     document.getElementById('spotSnap').addEventListener('click',async e=>{ e.preventDefault();
@@ -177,8 +177,9 @@ async function spotCamera(){
       }catch(e2){ spotSay((e2&&e2.message)||'That did not work. Try again.'); } });
   }catch(e){ spotSay((e&&e.message)||'Camera mode did not start.'); }
 }
-function spotAsk(){ spotOpen(''); SP={idle:true}; spotSay('<a href="#" id="spotCamGo" style="margin-left:0">Use my camera</a> <a href="#" id="spotDemoGo">Show me a demo</a>');
-  document.getElementById('spotCamGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotCamera(); });
+function spotAsk(){ const cam=!!LIVE[state.city];   // no live ships, no camera: do not ask for the compass and the place for nothing
+  spotOpen(''); SP={idle:true}; spotSay((cam?'<a href="#" id="spotCamGo" style="margin-left:0">Use my camera</a> ':'')+'<a href="#" id="spotDemoGo">Show me a demo</a>');
+  if(cam) document.getElementById('spotCamGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotCamera(); });
   document.getElementById('spotDemoGo').addEventListener('click',e=>{ e.preventDefault(); spotClose(); spotDemo(); }); }
 document.getElementById('spotBtn').addEventListener('click',()=>{ if(SP) spotClose(); else spotAsk(); });
 // Not public yet: the photo step is not tested on real photos. Open the page with ?point to see the button.

@@ -68,7 +68,7 @@ $$;
 revoke all on function public.get_ais_key() from public, anon, authenticated;
 grant execute on function public.get_ais_key() to service_role;
 
--- nightly: roll positions into sightings, keep 10 days of detail (free tier is 500 MB)
+-- nightly: roll positions into sightings, then delete old detail. Replaced by 0006, which keeps 2 days.
 create or replace function public.rollup_and_trim() returns void
 language sql security definer set search_path = public as $$
   insert into sightings as s (mmsi, area, day, first_seen, last_seen, n)

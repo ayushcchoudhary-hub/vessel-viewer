@@ -1,5 +1,5 @@
-# Checks the public site every 3 hours. If the recorder, the live API or the scheduled build stops,
-# this run fails and GitHub emails the repo owner. See docs/RUNBOOK.md for what to do.
+# Checks the public site every 3 hours. If a shore shows no ships and no recorded ships, a date label is wrong, or the live API breaks,
+# this run fails and GitHub emails the repo owner. A page that shows its last ships with their date is healthy. See docs/RUNBOOK.md for what to do.
 # GitHub drops most scheduled runs. The database clock that would start them (supabase/migrations/0004) is not installed.
 name: Health check
 
@@ -20,4 +20,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - run: python3 pipeline/health.py
+      - name: Open the live page in a browser
+        if: always()
+        run: CHROME=google-chrome node tests/page_health.mjs https://vessels.ayushcchoudhary.com
