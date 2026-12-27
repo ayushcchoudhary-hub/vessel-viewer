@@ -79,11 +79,12 @@ Built by Ayush Choudhary with Claude Code.
 
 ## Deploy
 
-`site/index.html` is the built page with a data snapshot inside it. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html` and `site/map/`.
+`site/index.html` is the built page with a data snapshot inside it. `site/timelapse.json` holds the 24 h replay, which the page fetches when section 3 comes near. `site/map/` holds the detailed world map, which the page fetches when the globe zooms in. Host the `site/` folder as a static site (on Vercel, set Root Directory to `site`). To refresh the data, run the pipeline, then `pipeline/build_page.py`, and commit `site/index.html`, `site/timelapse.json` and `site/map/`.
 
 ## Test
 
 ```
 python3 -m unittest discover tests                  # the built files
 CHROME=/path/to/chrome node tests/map_browser.mjs   # the page in a real browser, needs Node 22 or later
+CHROME=/path/to/chrome node tests/replay_browser.mjs
 ```
