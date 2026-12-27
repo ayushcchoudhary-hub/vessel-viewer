@@ -19,13 +19,14 @@ const tlc=document.getElementById('tl'); let TLC=null, TLB=null;
 const TLS={t:0,playing:!reduced,last:0,transform:d3.zoomIdentity,seen:false,hold:0};
 /* The replay data (1.4 MB) is its own file. The page fetches it when this section comes near the screen, or when the tour starts.
    The start time, the length and the ships all come from that one file, so an open page stays correct after a newer build. */
-let TLDATA=null, TLN=1, TLSTART=0, tlReq=null, tlFailed=false;
+let TLDATA=null, TLN=1, TLSTART=0, tlReq=null, tlFailed=false, TL_TIMEOUT_MS=20000;
 function loadReplay(){
   if(TLDATA||tlReq) return; tlFailed=false;
-  tlReq=fetch('/timelapse.json').then(r=>{ if(!r.ok) throw new Error('replay '+r.status); return r.json(); })
+  const ac=new AbortController(), timer=setTimeout(()=>ac.abort(), TL_TIMEOUT_MS);
+  tlReq=fetch('/timelapse.json',{signal:ac.signal}).then(r=>{ if(!r.ok) throw new Error('replay '+r.status); return r.json(); })
     .then(j=>{ if(!j.meta||!j.areas) throw new Error('replay: wrong file'); return j; })
-    .then(j=>{ TLDATA=j; TLN=j.meta.n; TLSTART=new Date(j.meta.start).getTime(); tlStatus(); TLB=null; tlBars(); dest(); if(TLS.seen||tlOn){ TLS.seen=true; tlStart(); } },
-          ()=>{ tlReq=null; tlFailed=true; tlStatus(); });
+    .then(j=>{ clearTimeout(timer); TLDATA=j; TLN=j.meta.n; TLSTART=new Date(j.meta.start).getTime(); for(const k in TLP) delete TLP[k]; tlStatus(); TLB=null; tlBars(); dest(); renderReceipt(); if(TLS.seen||tlOn){ TLS.seen=true; tlStart(); } else { TLS.t=tlR().k0; tlDraw(); } },
+          ()=>{ clearTimeout(timer); tlReq=null; tlFailed=true; tlStatus(); });
   tlStatus(); }
 function tlStatus(){ const pb=document.getElementById('tlPlay'); document.getElementById('tlT').disabled=!TLDATA;
   pb.textContent=tlFailed?'↻':TLS.playing?'❚❚':'▶'; pb.setAttribute('aria-label',tlFailed?'Load the replay again':TLS.playing?'Pause the replay':'Play the replay');
@@ -142,10 +143,13 @@ const REAL=[
  ['Coastlines and map','d','DATA','Natural Earth 1:10m.']];
 document.getElementById('realRows').innerHTML=REAL.map(r=>`<div class="rr"><span>${r[0]}</span><span><b class="st ${r[1]}">${r[2]}</b></span><span>${r[3]}</span></div>`).join('');
 document.querySelector('details.real').addEventListener('toggle',e=>{ e.target.querySelector('summary span').textContent=e.target.open?'close ↑':'open ↓'; });
-(function(){
-  const cs=Object.values(DATA.cities), tl=Object.values(REPLAY).reduce((a,r)=>a+r.ships,0);
+function renderReceipt(){
+  const cs=Object.values(DATA.cities), tl=TLDATA?Object.values(TLDATA.areas).reduce((a,v)=>a+v.length,0):Object.values(REPLAY).reduce((a,r)=>a+r.ships,0);
   const rows=[['SHORES',cs.map(c=>c.name).join(', ')],['SHIPS IN THE REPLAYS',tl.toLocaleString()],['POSITIONS STORED, '+fmt(CAPTURED,DATE,'UTC').toUpperCase(),(DATA.db.positions||0).toLocaleString()],['PORT CALLS JOINED',cs.reduce((a,c)=>a+c.ships.reduce((b,s)=>b+s.calls.length,0),0)]];
   document.getElementById('rcpt').innerHTML=rows.map(r=>`<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+}
+(function(){
+  renderReceipt();
   document.getElementById('rDate').textContent=capStr.toUpperCase();
   const rb=document.getElementById('rbar'); rb.outerHTML=barcode(20261109).replace('<svg ','<svg id="rbar" aria-hidden="true" style="width:200px;height:34px;margin-top:14px" ');
   document.getElementById('aiNote').textContent=`I directed the build with Claude Code: the idea, the story, the look, which data to trust, and what to fix. Claude wrote the code, the data pipeline and the recorder. On each draft, I had AI reviewers play a recruiter, a shipping professional and a designer, then fixed what they found.`;

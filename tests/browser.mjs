@@ -13,7 +13,13 @@ export function serve(opts = {}) {
   const srv = http.createServer(async (q, s) => {
     const p = new URL(q.url, 'http://x').pathname; opts.hits.push(p);
     for (const [part, ms] of Object.entries(opts.delay || {})) if (p.includes(part)) await sleep(ms);
+    if (s.destroyed) return;
     if ((opts.fail || []).some(f => p.includes(f))) { s.writeHead(500); return s.end(); }
+    if (opts.override && Object.prototype.hasOwnProperty.call(opts.override, p)) {
+      const body = opts.override[p];
+      s.writeHead(200, { 'content-type': MIME[path.extname(p === '/' ? 'index.html' : p)] || 'application/octet-stream' });
+      return s.end(body);
+    }
     if (p.startsWith('/api/live')) { s.writeHead(200, { 'content-type': 'application/json' }); return s.end(JSON.stringify(opts.live || { at: null, ships: [] })); }
     const f = path.join(SITE, p === '/' ? 'index.html' : p);
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f)) { s.writeHead(404); return s.end(); }
