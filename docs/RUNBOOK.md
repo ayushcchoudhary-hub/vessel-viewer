@@ -5,7 +5,7 @@
 | Part | Where | How often | What it does |
 |---|---|---|---|
 | Recorder | Supabase (`ais-recorder-every-minute`) | every minute | Listens to ship radio (aisstream) and stores positions |
-| Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps at most 10 days and at most 1.8 million positions (about 250 MB). Oldest rows go first. |
+| Trim | Supabase (`ais-rollup-nightly`) | 00:17 UTC | Keeps 2 days of positions. The page reads only the last 24 hours and 20 minutes. The daily summary (`sightings`) stays for good. |
 | Clock (not installed) | Supabase (`build-page-every-2-hours`, `health-check-every-3-hours`) | every 2 and 3 hours | Asks GitHub to start "Build page" and "Health check". See "Why the database starts the GitHub runs". |
 | Trim the cron history | Supabase (`trim-cron-history-nightly`) | 00:37 UTC, after `0005` is applied | Deletes cron run logs older than 7 days. No ship data. |
 | Live API | Vercel (`site/api/live.js`) | on each visit, cached 60 s | Latest position of each ship in the last 30 minutes |
